@@ -56,7 +56,7 @@ function AdminUserSessionsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div key={userId} className="space-y-6">
       <Link
         to="/admin"
         className="inline-flex items-center gap-2 text-sm text-slate-text hover:text-slate-deep"
@@ -84,8 +84,8 @@ function AdminUserSessionsPage() {
         </div>
       )}
 
-      {data && <AdminMasterCompetency key={userId} sessions={data} />}
-      {activity && <ActivityTimeline key={userId} events={activity} />}
+      {data && <AdminMasterCompetency sessions={data} />}
+      {activity && <ActivityTimeline events={activity} />}
 
       {data && data.length === 0 && (
         <div className="rounded-2xl border border-border bg-background p-12 text-center text-slate-text">
@@ -95,7 +95,6 @@ function AdminUserSessionsPage() {
 
       {data && (
         <PaginatedList
-          key={userId}
           label="หน้าประวัติ VR Simulation"
           items={[...data].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))}
           render={(session) => <SessionCard key={session.id} session={session} />}
