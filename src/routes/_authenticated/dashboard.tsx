@@ -16,7 +16,8 @@ import {
   Circle,
   Info,
 } from "lucide-react";
-import { BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { GradientBars } from "@/components/analytics-charts";
+import { VrQualityPanel } from "@/components/vr-quality-panel";
 import { toast } from "sonner";
 import { LearnerShell } from "@/components/learner-shell";
 import { Button } from "@/components/ui/button";
@@ -34,13 +35,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   }),
   component: CertificatePage,
 });
-
-const tooltipStyle = {
-  background: "var(--background)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  color: "var(--foreground)",
-};
 
 function CertificatePage() {
   const [vrScenario, setVrScenario] = useState("all");
@@ -246,28 +240,22 @@ function CertificatePage() {
             subtitle="เปอร์เซ็นต์คะแนนจากการจัดอันดับ 20 สถานการณ์"
             empty="ยังไม่มีผลแบบทดสอบให้แสดง"
             data={assessmentChart}
+            controls={
+              results.posttest && !isPosttestPassed(results.posttest) ? (
+                <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+                  ยังไม่ผ่านแบบทดสอบหลังเรียน · เกณฑ์ผ่าน 80%
+                </p>
+              ) : undefined
+            }
           >
             {(chartData) => (
-              <BarChart data={chartData}>
-                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13 }} />
-                <YAxis
-                  domain={[0, 100]}
-                  width={40}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
-                />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => `${v}%`} />
-                <Bar
-                  dataKey="percentage"
-                  name="คะแนน (%)"
-                  fill="var(--monitor-violet)"
-                  radius={[8, 8, 0, 0]}
-                  maxBarSize={72}
-                  isAnimationActive={false}
-                />
-              </BarChart>
+              <GradientBars
+                data={chartData}
+                xKey="name"
+                max={100}
+                series={[{ key: "percentage", label: "คะแนน", color: "#7c3aed" }]}
+                threshold={80}
+              />
             )}
           </ChartPanel>
 
@@ -332,29 +320,21 @@ function CertificatePage() {
             data={vrChart}
           >
             {(chartData) => (
-              <BarChart data={chartData}>
-                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13 }} />
-                <YAxis
-                  domain={[0, 100]}
-                  width={40}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Bar
-                  dataKey="score"
-                  name={vrScenario === "all" ? "คะแนนเฉลี่ย (เต็ม 100)" : "คะแนน (เต็ม 100)"}
-                  fill="var(--monitor-blue)"
-                  radius={[8, 8, 0, 0]}
-                  maxBarSize={72}
-                  isAnimationActive={false}
-                />
-              </BarChart>
+              <GradientBars
+                data={chartData}
+                xKey="name"
+                max={100}
+                series={[{ key: "score", label: "คะแนน", color: "#0284c7" }]}
+              />
             )}
           </ChartPanel>
         </div>
+
+        <VrQualityPanel
+          scenarios={vr?.scenarios ?? []}
+          loading={vrScores.isLoading}
+          error={vrScores.isError}
+        />
 
         <ChartPanel
           title="ผลแบบสำรวจหลังจบการทดลอง"
@@ -382,26 +362,12 @@ function CertificatePage() {
           }
         >
           {(chartData) => (
-            <BarChart data={chartData}>
-              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13 }} />
-              <YAxis
-                domain={[0, 5]}
-                width={32}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
-              />
-              <Tooltip contentStyle={tooltipStyle} />
-              <Bar
-                dataKey="mean"
-                name="ค่าเฉลี่ย (เต็ม 5)"
-                fill="var(--monitor-teal)"
-                radius={[8, 8, 0, 0]}
-                maxBarSize={72}
-                isAnimationActive={false}
-              />
-            </BarChart>
+            <GradientBars
+              data={chartData}
+              xKey="name"
+              max={5}
+              series={[{ key: "mean", label: "คะแนน", color: "#059669" }]}
+            />
           )}
         </ChartPanel>
 
@@ -554,11 +520,7 @@ function ChartPanel<T>({
       <p className="mt-1 text-sm text-slate-text">{subtitle}</p>
       {controls}
       {data.length ? (
-        <div className="mt-6 h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            {children(data)}
-          </ResponsiveContainer>
-        </div>
+        <div className="mt-6">{children(data)}</div>
       ) : (
         <p className="mt-6 flex min-h-48 items-center justify-center rounded-xl bg-secondary/50 px-6 text-center text-sm text-muted-foreground">
           {empty}

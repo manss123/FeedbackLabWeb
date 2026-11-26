@@ -14,6 +14,9 @@ export function summarizeVrRounds(sessions: Session[]) {
       scenarioId,
       sessionId: latest?.id ?? null,
       round1: score(latest?.stage3?.aiScores?.overall),
+      scores1: latest?.stage3?.aiScores ?? null,
+      scores2: latest?.stage4?.aiScores ?? null,
+      finalSummary: latest?.finalSummary ?? null,
       round2: score(latest?.stage4?.aiScores?.overall),
     };
   });

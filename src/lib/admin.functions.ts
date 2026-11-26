@@ -69,6 +69,7 @@ export interface AdminUserRow {
 }
 
 export interface AdminSessionRow {
+  finalSummary?: import("@/types/unity.types").FinalSummaryReport | null;
   id: string;
   userId: string;
   scenarioId: string;

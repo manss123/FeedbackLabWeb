@@ -665,11 +665,6 @@
   line-height: var(--text-xs--line-height);
 }
 
-/* Recharts ticks set inline pixel sizes; keep chart labels on the shared scale. */
-.recharts-cartesian-axis-tick-value,
-.recharts-polar-angle-axis-tick-value {
-  font-size: var(--text-xs) !important;
-}
 
 /* Fade the decorative banner into the page background without moving content. */
 /* Fade the art into the actual page background, including the reading wash,

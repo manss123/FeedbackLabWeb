@@ -1,8 +1,10 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, ShieldAlert } from "lucide-react";
 import {
   adminGetUserActivity,
+  adminListUsers,
   adminGetUserSessions,
   type AdminActivityRow,
   type AdminSessionRow,
@@ -24,6 +26,15 @@ const EMOTION_LABEL: Record<string, string> = {
 
 function AdminUserSessionsPage() {
   const { userId } = Route.useParams();
+  const users = useQuery({
+    queryKey: ["admin-users"],
+    queryFn: async () => {
+      await waitForFirebaseUser();
+      return adminListUsers();
+    },
+    retry: false,
+  });
+  const learner = users.data?.find((u) => u.uid === userId);
   // Waits for Firebase Auth's session restore before calling — see the same
   // comment in admin/index.tsx for why (a direct/refreshed navigation here
   // would otherwise send these callables with no ID token attached).
@@ -54,6 +65,11 @@ function AdminUserSessionsPage() {
       </Link>
 
       <h1 className="text-2xl font-bold">ประวัติ VR Simulation ของผู้เรียน</h1>
+      <p className="text-lg font-semibold text-emerald-700">
+        {learner?.profile?.displayName ||
+          learner?.profile?.email ||
+          (users.isLoading ? "กำลังโหลดชื่อผู้เรียน…" : "ไม่พบชื่อผู้เรียน")}
+      </p>
 
       {isLoading && (
         <div className="flex min-h-[30vh] items-center justify-center">
@@ -69,7 +85,7 @@ function AdminUserSessionsPage() {
       )}
 
       {data && <AdminMasterCompetency key={userId} sessions={data} />}
-      {activity && <ActivityTimeline events={activity} />}
+      {activity && <ActivityTimeline key={userId} events={activity} />}
 
       {data && data.length === 0 && (
         <div className="rounded-2xl border border-border bg-background p-12 text-center text-slate-text">
@@ -77,9 +93,14 @@ function AdminUserSessionsPage() {
         </div>
       )}
 
-      {data?.map((session) => (
-        <SessionCard key={session.id} session={session} />
-      ))}
+      {data && (
+        <PaginatedList
+          key={userId}
+          label="หน้าประวัติ VR Simulation"
+          items={[...data].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))}
+          render={(session) => <SessionCard key={session.id} session={session} />}
+        />
+      )}
     </div>
   );
 }
@@ -93,18 +114,20 @@ function ActivityTimeline({ events }: { events: AdminActivityRow[] }) {
       {events.length === 0 ? (
         <p className="text-sm text-slate-text">ยังไม่มีกิจกรรม</p>
       ) : (
-        <ul className="space-y-2">
-          {events.map((e) => (
-            <li key={e.id} className="flex items-center gap-3 text-sm">
+        <PaginatedList
+          label="หน้าประวัติกิจกรรม"
+          items={[...events].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))}
+          render={(e) => (
+            <div key={e.id} className="flex items-center gap-3 text-sm">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-mint-primary" />
               <span className="text-slate-deep">{ACTIVITY_EVENT_LABELS[e.type] ?? e.type}</span>
               {(e.moduleId || e.scenarioId) && (
                 <span className="text-xs text-slate-text">{e.moduleId ?? e.scenarioId}</span>
               )}
               <span className="ml-auto shrink-0 text-xs text-slate-text">{e.createdAt}</span>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+        />
       )}
     </div>
   );

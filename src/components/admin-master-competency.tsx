@@ -1,19 +1,6 @@
 import { useState } from "react";
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { GradientBars, GradientRadar } from "./analytics-charts";
+import { QualityRadar } from "./vr-quality-panel";
 import type { AdminSessionRow } from "@/lib/admin.functions";
 import {
   competencyAttempts,
@@ -102,27 +89,16 @@ export function AdminMasterCompetency({ sessions }: { sessions: AdminSessionRow[
         <div className="min-w-0 rounded-xl border border-border p-3">
           <h3 className="font-bold">Radar สมรรถนะหลัก</h3>
           {radarScenarios.length ? (
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={radarData} outerRadius="62%">
-                  <PolarGrid />
-                  <PolarAngleAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <PolarRadiusAxis domain={[0, 5]} tickCount={6} />
-                  <Tooltip />
-                  <Legend />
-                  {radarScenarios.map((s) => (
-                    <Radar
-                      key={s}
-                      name={s.toUpperCase()}
-                      dataKey={s}
-                      stroke={colors[CROSSWALK_SCENARIOS.indexOf(s)]}
-                      fill={colors[CROSSWALK_SCENARIOS.indexOf(s)]}
-                      fillOpacity={0.08}
-                      isAnimationActive={false}
-                    />
-                  ))}
-                </RadarChart>
-              </ResponsiveContainer>
+            <div className="min-w-0">
+              <GradientRadar
+                data={radarData}
+                max={5}
+                series={radarScenarios.map((s) => ({
+                  key: s,
+                  label: s.toUpperCase(),
+                  color: colors[CROSSWALK_SCENARIOS.indexOf(s)],
+                }))}
+              />
             </div>
           ) : (
             <p className="flex h-80 items-center justify-center text-center text-sm text-slate-text">
@@ -135,34 +111,79 @@ export function AdminMasterCompetency({ sessions }: { sessions: AdminSessionRow[
         </div>
         <div className="min-w-0 rounded-xl border border-border p-3">
           <h3 className="font-bold">เปรียบเทียบคะแนนระหว่าง S1–S5</h3>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={progression} margin={{ top: 20, right: 12, left: -20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="scenario" />
-                <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} />
-                <Tooltip />
-                <Legend />
-                {RADAR_COMPETENCIES.map((c, i) => (
-                  <Line
-                    key={c.id}
-                    dataKey={c.id}
-                    name={shortLabels[i]}
-                    stroke={colors[i]}
-                    connectNulls={false}
-                    dot={{ r: 4 }}
-                    isAnimationActive={false}
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
+          <div className="min-w-0">
+            <GradientBars
+              data={progression}
+              xKey="scenario"
+              max={5}
+              series={RADAR_COMPETENCIES.map((c, i) => ({
+                key: c.id,
+                label: shortLabels[i],
+                color: colors[i],
+              }))}
+            />
           </div>
           <p className="text-xs text-slate-text">
-            เส้นเว้นช่วงเมื่อไม่มีข้อมูล แต่ละสถานการณ์มีบริบทและความยากต่างกัน
+            ไม่แสดงแท่งเมื่อไม่มีข้อมูล แต่ละสถานการณ์มีบริบทและความยากต่างกัน
             จึงไม่ใช่ข้อสรุปว่าทักษะเพิ่มขึ้นหรือลดลงโดยตรง
           </p>
         </div>
       </div>
+      <section className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/40 p-4">
+        <label className="flex flex-wrap items-center gap-3 font-semibold">
+          สมรรถนะรายบท
+          <select
+            className="min-h-11 rounded-xl border bg-white px-3"
+            value={detailScenario}
+            onChange={(e) => setDetailScenario(e.target.value as CrosswalkScenario)}
+          >
+            {CROSSWALK_SCENARIOS.map((s) => (
+              <option key={s} value={s}>
+                {s.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-sm text-slate-500">
+          ใช้ครั้งฝึกที่เลือกไว้ด้านบน · กราฟ 4 มิติใช้คะแนนสองรอบ ส่วน Crosswalk
+          ใช้คะแนนรายเกณฑ์รอบแรก
+        </p>
+        <div className="grid gap-6 xl:grid-cols-2">
+          <div className="rounded-xl bg-white p-4">
+            <h3 className="font-bold">คุณภาพ Feedback 4 มิติ (มุมมองผู้เรียน)</h3>
+            <QualityRadar first={detail?.stage3?.aiScores} second={detail?.stage4?.aiScores} />
+            {!detail?.stage4?.aiScores && <p className="text-sm text-amber-700">ยังไม่จบรอบสอง</p>}
+          </div>
+          <div className="rounded-xl bg-white p-4">
+            <h3 className="font-bold">สมรรถนะหลัก 5 มิติ</h3>
+            <GradientRadar
+              max={5}
+              data={RADAR_COMPETENCIES.map((c) => ({
+                label: c.label,
+                score: scoreCompetency(c, detailScenario, detail).score,
+              }))}
+              series={[{ key: "score", label: detailScenario.toUpperCase(), color: "#059669" }]}
+            />
+          </div>
+        </div>
+        <div className="rounded-xl bg-white p-4">
+          <h3 className="font-bold">ทุกมิติที่ใช้ประเมินใน {detailScenario.toUpperCase()}</h3>
+          <p className="mt-2 text-xs text-slate-500">
+            มิติที่งดประเมินหรือไม่มีคะแนนจะไม่ถูกแทนด้วยศูนย์ กราฟจะแสดงจุดข้อมูลที่มี
+            และเชื่อมพื้นที่เมื่อข้อมูลครบ
+          </p>
+          <GradientRadar
+            max={5}
+            data={MASTER_COMPETENCIES.filter(
+              (c) => !c.excluded && c.dimensions[detailScenario]?.length,
+            ).map((c) => ({
+              label: c.label,
+              score: scoreCompetency(c, detailScenario, detail).score,
+            }))}
+            series={[{ key: "score", label: detailScenario.toUpperCase(), color: "#7c3aed" }]}
+          />
+        </div>
+      </section>
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[760px] text-left text-sm">
           <caption className="p-3 text-left font-bold">รายละเอียดสมรรถนะและเกณฑ์ต้นทาง</caption>

@@ -5,7 +5,10 @@ import { test } from "node:test";
 import ts from "typescript";
 import React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
-import * as recharts from "recharts";
+import * as shape from "@visx/shape";
+import * as scale from "@visx/scale";
+import * as gradient from "@visx/gradient";
+import * as responsive from "@visx/responsive";
 import { renderToStaticMarkup } from "react-dom/server";
 
 function load(path, dependencies = {}) {
@@ -30,12 +33,26 @@ const {
   competencyAttempts: attempts,
 } = load("../src/lib/master-competency.ts", { "./vr-reflection": reflection });
 const find = (id) => criteria.find((c) => c.id === id);
+const charts = load("../src/components/analytics-charts.tsx", {
+  react: React,
+  "react/jsx-runtime": jsxRuntime,
+  "@visx/shape": shape,
+  "@visx/scale": scale,
+  "@visx/gradient": gradient,
+  "@visx/responsive": responsive,
+});
+const quality = load("../src/components/vr-quality-panel.tsx", {
+  react: React,
+  "react/jsx-runtime": jsxRuntime,
+  "./analytics-charts": charts,
+});
 test("admin component renders empty and populated assessments without requiring services", () => {
   const crosswalk = load("../src/lib/master-competency.ts", { "./vr-reflection": reflection });
   const { AdminMasterCompetency } = load("../src/components/admin-master-competency.tsx", {
     react: React,
     "react/jsx-runtime": jsxRuntime,
-    recharts,
+    "./analytics-charts": charts,
+    "./vr-quality-panel": quality,
     "@/lib/master-competency": crosswalk,
   });
   const empty = renderToStaticMarkup(React.createElement(AdminMasterCompetency, { sessions: [] }));

@@ -1,14 +1,5 @@
 import { useMemo } from "react";
-import {
-  BarChart,
-  Bar,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
+import { GradientBars } from "./analytics-charts";
 import { ArrowRight, Users, Headset, ClipboardCheck, Activity } from "lucide-react";
 import { Button } from "./ui/button";
 import { monitoringSummary } from "@/lib/admin-monitoring";
@@ -31,12 +22,6 @@ const tones = [
   "border-monitor-violet/50 text-monitor-violet",
   "border-monitor-amber/50 text-monitor-amber",
 ];
-const tooltipStyle = {
-  background: "var(--background)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  color: "var(--foreground)",
-};
 export function AdminMonitoring({
   events,
   modules,
@@ -94,40 +79,12 @@ export function AdminMonitoring({
           </p>
           {summary.activity.length ? (
             <>
-              <div
-                className="mt-6 h-80 sm:h-96"
-                role="img"
-                aria-label="กราฟแท่งจำนวนผู้เรียนที่พบกิจกรรมต่อวัน"
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={summary.activity}>
-                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
-                    <XAxis
-                      dataKey="day"
-                      tickFormatter={(s) => String(s).slice(5)}
-                      axisLine={false}
-                      tickLine={false}
-                      tickMargin={12}
-                      tick={{ fontSize: 13, fill: "var(--muted-foreground)" }}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      width={40}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar
-                      dataKey="learners"
-                      name="ผู้เรียน (คน)"
-                      fill="var(--monitor-blue)"
-                      maxBarSize={64}
-                      radius={[8, 8, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="mt-6" role="img" aria-label="กราฟแท่งจำนวนผู้เรียนที่พบกิจกรรมต่อวัน">
+                <GradientBars
+                  data={summary.activity}
+                  xKey="day"
+                  series={[{ key: "learners", label: "ผู้เรียน (คน)", color: "#0284c7" }]}
+                />
               </div>
               <details className="mt-2 text-sm">
                 <summary className="cursor-pointer underline underline-offset-4">
@@ -164,45 +121,15 @@ export function AdminMonitoring({
           </p>
           {modules.length ? (
             <>
-              <div
-                className="mt-6 h-80 sm:h-96"
-                role="img"
-                aria-label="กราฟผู้เรียนที่เริ่มและจบแต่ละบท"
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={summary.learning}>
-                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
-                    <XAxis
-                      dataKey="module"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 14 }}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      width={40}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Legend />
-                    <Bar
-                      dataKey="started"
-                      name="เริ่มบทเรียน (คน)"
-                      fill="var(--monitor-blue)"
-                      radius={[8, 8, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                    <Bar
-                      dataKey="completed"
-                      name="พบบทเรียนจบ (คน)"
-                      fill="var(--monitor-teal)"
-                      radius={[8, 8, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="mt-6" role="img" aria-label="กราฟผู้เรียนที่เริ่มและจบแต่ละบท">
+                <GradientBars
+                  data={summary.learning}
+                  xKey="module"
+                  series={[
+                    { key: "started", label: "เริ่มบทเรียน", color: "#0284c7" },
+                    { key: "completed", label: "จบบทเรียน", color: "#059669" },
+                  ]}
+                />
               </div>
               <details className="mt-2 text-sm">
                 <summary className="cursor-pointer underline underline-offset-4">

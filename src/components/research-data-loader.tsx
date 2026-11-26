@@ -35,7 +35,14 @@ export function ResearchDataLoader({
             ตั้งแต่วันที่ (ไทย)
             <input
               aria-label="วันที่เริ่มอ่านข้อมูลจากระบบ"
-              className="block rounded border p-2"
+              className="mt-2 block min-h-12 cursor-pointer rounded-xl border-2 border-emerald-200 bg-white px-4 py-2 font-semibold text-slate-800 shadow-sm transition hover:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker?.();
+                } catch {
+                  /* Native keyboard input remains available. */
+                }
+              }}
               type="date"
               value={draft.from}
               onChange={(e) => setDraft({ ...draft, from: e.target.value })}
@@ -45,7 +52,14 @@ export function ResearchDataLoader({
             ถึงวันที่ (รวมวันสิ้นสุด)
             <input
               aria-label="วันที่สิ้นสุดอ่านข้อมูลจากระบบ"
-              className="block rounded border p-2"
+              className="mt-2 block min-h-12 cursor-pointer rounded-xl border-2 border-emerald-200 bg-white px-4 py-2 font-semibold text-slate-800 shadow-sm transition hover:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker?.();
+                } catch {
+                  /* Native keyboard input remains available. */
+                }
+              }}
               type="date"
               value={draft.to}
               onChange={(e) => setDraft({ ...draft, to: e.target.value })}

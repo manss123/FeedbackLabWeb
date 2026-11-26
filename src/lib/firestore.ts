@@ -201,6 +201,7 @@ export interface SessionStage4 {
 
 // One doc per full VR scenario run (all 4 Kolb stages of one attempt).
 export interface SessionDoc {
+  finalSummary?: import("@/types/unity.types").FinalSummaryReport | null;
   userId: string;
   scenarioId: string; // "s1".."s5" — references the hardcoded SCENARIOS array, no scenarios collection
   createdAt: Timestamp;

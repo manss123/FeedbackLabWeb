@@ -21,6 +21,21 @@ const session = (id, scenarioId, created, first, second) => ({
   stage3: { aiScores: { overall: first } },
   stage4: { aiScores: { overall: second } },
 });
+test("quality dimensions and AI advice always belong to the same latest attempt", () => {
+  const older = session("old", "s1", 1, 80, 90);
+  older.finalSummary = { recommendation: "old advice" };
+  older.stage3.aiScores.speechClarity = 80;
+  const latest = session("new", "s1", 2, 30, 60);
+  latest.stage3.aiScores.speechClarity = 31;
+  latest.stage4.aiScores.speechClarity = 61;
+  let result = summarizeVrRounds([older, latest]).scenarios[0];
+  assert.equal(result.scores1.speechClarity, 31);
+  assert.equal(result.scores2.speechClarity, 61);
+  assert.equal(result.finalSummary, null);
+  latest.finalSummary = { recommendation: "new advice" };
+  result = summarizeVrRounds([latest, older]).scenarios[0];
+  assert.equal(result.finalSummary.recommendation, "new advice");
+});
 test("latest unfinished attempt never borrows second-round scores from an older attempt", () => {
   const r = summarizeVrRounds([
     session("old", "s1", 1, 20, 70),

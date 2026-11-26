@@ -1,4 +1,3 @@
-import { CompetencyAxisTick, useCompetencyRadarRadius } from "@/components/competency-axis-tick";
 import {
   REFLECTION_CRITERIA,
   REFLECTION_VERSION,
@@ -31,14 +30,7 @@ import {
   Lightbulb,
   Award,
 } from "lucide-react";
-import {
-  Radar,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  ResponsiveContainer,
-} from "recharts";
+import { GradientRadar } from "@/components/analytics-charts";
 import { LearningHubLayout } from "@/components/learning-hub-layout";
 import { LearnerShell } from "@/components/learner-shell";
 import { UnityPlayer } from "@/components/UnityPlayer";
@@ -932,7 +924,16 @@ function ScenarioRunner({
           context: presentationContext,
         },
       }),
-    onSuccess: (result) => setFinalSummary(result),
+    onSuccess: async (result) => {
+      setFinalSummary(result);
+      if (result && sessionId) {
+        try {
+          await updateSession(sessionId, { finalSummary: result });
+        } catch {
+          toast.error("บันทึกคำแนะนำ AI ไม่สำเร็จ กรุณาลองอีกครั้ง");
+        }
+      }
+    },
   });
 
   const firedRound1 = useRef(false);
@@ -985,9 +986,13 @@ function ScenarioRunner({
     // earlier via updateSession) is what getLearnerOverview now derives
     // vr_scenarios_completed from. This mutation's job is just the
     // save-button's loading state plus the refresh/log/toast below.
-    mutationFn: async () => {},
+    mutationFn: async () => {
+      if (sessionId && finalSummary) await updateSession(sessionId, { finalSummary });
+    },
+    onError: () => toast.error("บันทึกผลสรุปไม่สำเร็จ กรุณากดบันทึกอีกครั้ง"),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["learner-overview"] });
+      qc.invalidateQueries({ queryKey: ["vr-round-scores"] });
       void logActivity({
         type: "vr_scenario_completed",
         scenarioId: scenario.id,
@@ -1053,300 +1058,308 @@ function ScenarioRunner({
           />
         </div>
 
-        {!presentationPlaying && <div className={`pointer-events-none relative z-10 flex h-full items-start justify-end overflow-y-auto ${fullIntroPanel ? "bg-background" : "p-4 lg:p-6"}`}>
-          <OverlayPanel full={fullIntroPanel}>
-            {step === "1-intro" && (
-              <Stage1Intro scenario={scenario} onStart={() => setStep("1-vr")} />
-            )}
-            {step === "1-vr" && !presented1 && (
-              <Stage1PresentGate
-                scenario={scenario}
-                presented={presented1}
-                onPresent={() => setPresented1(true)}
-                unityReady={unityReady}
-              />
-            )}
+        {!presentationPlaying && (
+          <div
+            className={`pointer-events-none relative z-10 flex h-full items-start justify-end overflow-y-auto ${fullIntroPanel ? "bg-background" : "p-4 lg:p-6"}`}
+          >
+            <OverlayPanel full={fullIntroPanel}>
+              {step === "1-intro" && (
+                <Stage1Intro scenario={scenario} onStart={() => setStep("1-vr")} />
+              )}
+              {step === "1-vr" && !presented1 && (
+                <Stage1PresentGate
+                  scenario={scenario}
+                  presented={presented1}
+                  onPresent={() => setPresented1(true)}
+                  unityReady={unityReady}
+                />
+              )}
 
-            {step === "1-record" && (
-              <div className="space-y-4">
-                <SectionLabel
-                  index={1}
-                  title="Reflection"
-                  subtitle="ให้ Feedback แล้วเลื่อนลงเพื่อทบทวนตนเอง"
-                />
-                <StageRecord
-                  isRetry={false}
-                  onRecordingChange={setIsRecording}
-                  onDone={(result) => {
-                    setTranscript1(result.transcript);
-                    setDuration1(result.seconds);
-                    setAudioUrl1((prev) => {
-                      if (prev) URL.revokeObjectURL(prev);
-                      return result.audioUrl;
-                    });
-                    if (sessionId) {
-                      updateSession(sessionId, {
-                        stage1: {
-                          presented: presented1,
-                          transcript: result.transcript,
-                          durationSeconds: result.seconds,
-                          recordingUrl: null, // in-memory only, never uploaded — see PROJECT_CONTEXT.md §5
-                          startedAt: timing.startedAt()
-                            ? Timestamp.fromDate(new Date(timing.startedAt()!))
-                            : null,
-                          completedAt: serverTimestamp(),
-                        },
-                      }).catch((e) => console.warn("Firestore session stage1 update failed", e));
-                    }
-                    setStep("2-playback");
-                  }}
-                />
-              </div>
-            )}
-            {(step === "2-playback" || step === "2-rating" || step === "2-reflection") && (
-              <div className="space-y-6">
-                <SectionLabel
-                  index={step === "2-playback" ? 2 : step === "2-rating" ? 3 : 4}
-                  title="Reflection"
-                  subtitle="ทบทวนตนเองต่อจาก Feedback ที่บันทึกไว้"
-                />
-                {step === "2-playback" && (
-                  <Stage2Playback
-                    transcript={transcript1}
-                    duration={duration1}
-                    audioUrl={audioUrl1}
-                    onNext={() => setStep("2-rating")}
+              {step === "1-record" && (
+                <div className="space-y-4">
+                  <SectionLabel
+                    index={1}
+                    title="Reflection"
+                    subtitle="ให้ Feedback แล้วเลื่อนลงเพื่อทบทวนตนเอง"
                   />
-                )}
-                {step === "2-rating" && (
-                  <Stage2Rating
-                    ratings={ratings}
-                    setRatings={setRatings}
-                    statements={REFLECTION_CRITERIA[scenario.id].map((c) => c.statement)}
-                    onBack={() => setStep("2-playback")}
-                    onNext={() => setStep("2-reflection")}
-                  />
-                )}
-                {step === "2-reflection" && (
-                  <Stage2Reflection
-                    questions={
-                      REFLECTION_QUESTIONS_BY_SCENARIO[scenario.id] ?? DEFAULT_REFLECTION_QUESTIONS
-                    }
-                    bestPart={bestPart}
-                    setBestPart={setBestPart}
-                    personalGoal={personalGoal}
-                    setPersonalGoal={setPersonalGoal}
-                    onReplay={() => setStep("2-playback")}
-                    onNext={() => {
+                  <StageRecord
+                    isRetry={false}
+                    onRecordingChange={setIsRecording}
+                    onDone={(result) => {
+                      setTranscript1(result.transcript);
+                      setDuration1(result.seconds);
+                      setAudioUrl1((prev) => {
+                        if (prev) URL.revokeObjectURL(prev);
+                        return result.audioUrl;
+                      });
                       if (sessionId) {
                         updateSession(sessionId, {
-                          stage2: {
-                            selfRatings: ratings,
-                            reflectionVersion: REFLECTION_VERSION,
-                            criterionIds: REFLECTION_CRITERIA[scenario.id].map((c) => c.id),
-                            bestPart,
-                            personalGoal,
+                          stage1: {
+                            presented: presented1,
+                            transcript: result.transcript,
+                            durationSeconds: result.seconds,
+                            recordingUrl: null, // in-memory only, never uploaded — see PROJECT_CONTEXT.md §5
+                            startedAt: timing.startedAt()
+                              ? Timestamp.fromDate(new Date(timing.startedAt()!))
+                              : null,
                             completedAt: serverTimestamp(),
                           },
-                        }).catch((e) => console.warn("Firestore session stage2 update failed", e));
+                        }).catch((e) => console.warn("Firestore session stage1 update failed", e));
                       }
-                      void logActivity({
-                        type: "vr_scenario_round1_completed",
-                        scenarioId: scenario.id,
-                        sessionId: sessionId ?? undefined,
-                      });
-                      setStep("3-awareness");
+                      setStep("2-playback");
                     }}
                   />
-                )}
-              </div>
-            )}
+                </div>
+              )}
+              {(step === "2-playback" || step === "2-rating" || step === "2-reflection") && (
+                <div className="space-y-6">
+                  <SectionLabel
+                    index={step === "2-playback" ? 2 : step === "2-rating" ? 3 : 4}
+                    title="Reflection"
+                    subtitle="ทบทวนตนเองต่อจาก Feedback ที่บันทึกไว้"
+                  />
+                  {step === "2-playback" && (
+                    <Stage2Playback
+                      transcript={transcript1}
+                      duration={duration1}
+                      audioUrl={audioUrl1}
+                      onNext={() => setStep("2-rating")}
+                    />
+                  )}
+                  {step === "2-rating" && (
+                    <Stage2Rating
+                      ratings={ratings}
+                      setRatings={setRatings}
+                      statements={REFLECTION_CRITERIA[scenario.id].map((c) => c.statement)}
+                      onBack={() => setStep("2-playback")}
+                      onNext={() => setStep("2-reflection")}
+                    />
+                  )}
+                  {step === "2-reflection" && (
+                    <Stage2Reflection
+                      questions={
+                        REFLECTION_QUESTIONS_BY_SCENARIO[scenario.id] ??
+                        DEFAULT_REFLECTION_QUESTIONS
+                      }
+                      bestPart={bestPart}
+                      setBestPart={setBestPart}
+                      personalGoal={personalGoal}
+                      setPersonalGoal={setPersonalGoal}
+                      onReplay={() => setStep("2-playback")}
+                      onNext={() => {
+                        if (sessionId) {
+                          updateSession(sessionId, {
+                            stage2: {
+                              selfRatings: ratings,
+                              reflectionVersion: REFLECTION_VERSION,
+                              criterionIds: REFLECTION_CRITERIA[scenario.id].map((c) => c.id),
+                              bestPart,
+                              personalGoal,
+                              completedAt: serverTimestamp(),
+                            },
+                          }).catch((e) =>
+                            console.warn("Firestore session stage2 update failed", e),
+                          );
+                        }
+                        void logActivity({
+                          type: "vr_scenario_round1_completed",
+                          scenarioId: scenario.id,
+                          sessionId: sessionId ?? undefined,
+                        });
+                        setStep("3-awareness");
+                      }}
+                    />
+                  )}
+                </div>
+              )}
 
-            {step === "3-awareness" &&
-              (round1Waiting ? (
-                <AiWaitingCard />
-              ) : (
-                <Stage3Awareness
-                  ratings={ratings}
-                  criteria={REFLECTION_CRITERIA[scenario.id]}
-                  analysis={report1?.reflectionAnalysis ?? []}
-                  questions={POST_AI_QUESTIONS[scenario.id]}
-                  answers={postAiReflection}
-                  setAnswers={setPostAiReflection}
-                  onNext={() => setStep("3-radar")}
-                />
-              ))}
-            {step === "3-radar" &&
-              (round1Waiting ? (
-                <AiWaitingCard />
-              ) : (
-                <Stage3Radar
-                  scores={scores1}
-                  strengths={report1?.strengths ?? []}
-                  weaknesses={report1?.weaknesses ?? []}
-                  onNext={() => setStep("3-principles")}
-                />
-              ))}
-            {step === "3-principles" && <Stage3Principles onNext={() => setStep("3-coaching")} />}
-            {step === "3-coaching" &&
-              (round1Waiting ? (
-                <AiWaitingCard />
-              ) : (
-                <Stage3Coaching
-                  scenario={scenario}
-                  recommendation={report1?.personalizedRecommendation ?? ""}
+              {step === "3-awareness" &&
+                (round1Waiting ? (
+                  <AiWaitingCard />
+                ) : (
+                  <Stage3Awareness
+                    ratings={ratings}
+                    criteria={REFLECTION_CRITERIA[scenario.id]}
+                    analysis={report1?.reflectionAnalysis ?? []}
+                    questions={POST_AI_QUESTIONS[scenario.id]}
+                    answers={postAiReflection}
+                    setAnswers={setPostAiReflection}
+                    onNext={() => setStep("3-radar")}
+                  />
+                ))}
+              {step === "3-radar" &&
+                (round1Waiting ? (
+                  <AiWaitingCard />
+                ) : (
+                  <Stage3Radar
+                    scores={scores1}
+                    strengths={report1?.strengths ?? []}
+                    weaknesses={report1?.weaknesses ?? []}
+                    onNext={() => setStep("3-principles")}
+                  />
+                ))}
+              {step === "3-principles" && <Stage3Principles onNext={() => setStep("3-coaching")} />}
+              {step === "3-coaching" &&
+                (round1Waiting ? (
+                  <AiWaitingCard />
+                ) : (
+                  <Stage3Coaching
+                    scenario={scenario}
+                    recommendation={report1?.personalizedRecommendation ?? ""}
+                    personalGoal={personalGoal}
+                    personalGoalFeedback={report1?.personalGoalFeedback ?? ""}
+                    onNext={() => setStep("3-goal")}
+                  />
+                ))}
+              {step === "3-goal" && (
+                <Stage3Goal
+                  selectedGoals={selectedGoals}
+                  setSelectedGoals={setSelectedGoals}
+                  customGoal={customGoal}
+                  setCustomGoal={setCustomGoal}
                   personalGoal={personalGoal}
-                  personalGoalFeedback={report1?.personalGoalFeedback ?? ""}
-                  onNext={() => setStep("3-goal")}
-                />
-              ))}
-            {step === "3-goal" && (
-              <Stage3Goal
-                selectedGoals={selectedGoals}
-                setSelectedGoals={setSelectedGoals}
-                customGoal={customGoal}
-                setCustomGoal={setCustomGoal}
-                personalGoal={personalGoal}
-                suggestedGoals={
-                  report1?.suggestedGoals?.length ? report1.suggestedGoals : GOAL_OPTIONS
-                }
-                onNext={() => {
-                  if (sessionId) {
-                    updateSession(sessionId, {
-                      stage3: {
-                        aiScores: scores1,
-                        reflectionVersion: REFLECTION_VERSION,
-                        reflectionAnalysis: report1?.reflectionAnalysis ?? [],
-                        postAiReflection,
-                        selectedGoals,
-                        customGoal,
-                        emotion,
-                        completedAt: serverTimestamp(),
-                      },
-                    }).catch((e) => console.warn("Firestore session stage3 update failed", e));
+                  suggestedGoals={
+                    report1?.suggestedGoals?.length ? report1.suggestedGoals : GOAL_OPTIONS
                   }
-                  setStep("4-before");
-                }}
-              />
-            )}
-
-            {step === "4-before" && (
-              <Stage4Before
-                selectedGoals={selectedGoals}
-                customGoal={customGoal}
-                personalGoal={personalGoal}
-                onNext={() => setStep("4-vr")}
-              />
-            )}
-            {step === "4-vr" && !presented2 && (
-              <Stage1PresentGate
-                scenario={scenario}
-                presented={presented2}
-                onPresent={() => setPresented2(true)}
-                unityReady={unityReady}
-              />
-            )}
-            {step === "4-record" && (
-              <div className="space-y-4">
-                <SectionLabel
-                  index={1}
-                  title="Reflection · รอบที่ 2"
-                  subtitle="ให้ Feedback อีกครั้ง"
-                />
-                <StageRecord
-                  isRetry
-                  hint={
-                    selectedGoals[0] ?? customGoal ?? "ลองเริ่มด้วยการชื่นชมจุดแข็งที่เจาะจงก่อน"
-                  }
-                  onRecordingChange={setIsRecording}
-                  onDone={(result) => {
-                    setTranscript2(result.transcript);
-                    setDuration2(result.seconds);
-                    setAudioUrl2((prev) => {
-                      if (prev) URL.revokeObjectURL(prev);
-                      return result.audioUrl;
-                    });
-                    setStep("4-compare");
-                  }}
-                />
-              </div>
-            )}
-            {step === "4-compare" &&
-              (round2Waiting ? (
-                <AiWaitingCard />
-              ) : (
-                <Stage4Compare
-                  scores1={scores1}
-                  scores2={scores2}
-                  improvementSummary={report2?.improvementSummary}
                   onNext={() => {
                     if (sessionId) {
                       updateSession(sessionId, {
-                        stage4: {
-                          presented: presented2,
-                          transcript: transcript2,
-                          durationSeconds: duration2,
-                          recordingUrl: null,
-                          aiScores: scores2,
+                        stage3: {
+                          aiScores: scores1,
+                          reflectionVersion: REFLECTION_VERSION,
+                          reflectionAnalysis: report1?.reflectionAnalysis ?? [],
+                          postAiReflection,
+                          selectedGoals,
+                          customGoal,
                           emotion,
                           completedAt: serverTimestamp(),
                         },
-                      }).catch((e) => console.warn("Firestore session stage4 update failed", e));
+                      }).catch((e) => console.warn("Firestore session stage3 update failed", e));
                     }
-                    setStep("summary");
-                  }}
-                  onRetry={() => {
-                    void logActivity({
-                      type: "vr_scenario_retried",
-                      scenarioId: scenario.id,
-                      sessionId: sessionId ?? undefined,
-                    });
-                    setAudioUrl2((prev) => {
-                      if (prev) URL.revokeObjectURL(prev);
-                      return null;
-                    });
-                    setTranscript2("");
-                    setDuration2(0);
-                    setPresented2(false);
-                    firedRound2.current = false;
-                    firedFinalSummary.current = false;
-                    setEmotion(null);
-                    setReport2(null);
-                    setFinalSummary(null);
-                    setStep("4-vr");
+                    setStep("4-before");
                   }}
                 />
-              ))}
+              )}
 
-            {step === "summary" &&
-              (summaryWaiting ? (
-                <AiWaitingCard />
-              ) : (
-                <SummaryDashboard
-                  scenario={scenario}
-                  scores1={scores1}
-                  scores2={scores2}
-                  report1={report1}
-                  report2={report2}
-                  finalSummary={finalSummary}
+              {step === "4-before" && (
+                <Stage4Before
                   selectedGoals={selectedGoals}
-                  done={done || mutation.isSuccess}
-                  saving={mutation.isPending}
-                  onSave={() => mutation.mutate()}
-                  onBackList={onBack}
-                  onNextScenario={() => {
-                    const next = SCENARIOS.find((s) => s.order === scenario.order + 1);
-                    if (next) {
-                      // Reset and enter the next scenario via parent state.
-                      onBack();
-                    } else {
-                      navigate({ to: "/posttest" });
-                    }
-                  }}
+                  customGoal={customGoal}
+                  personalGoal={personalGoal}
+                  onNext={() => setStep("4-vr")}
                 />
-              ))}
-          </OverlayPanel>
-        </div>}
+              )}
+              {step === "4-vr" && !presented2 && (
+                <Stage1PresentGate
+                  scenario={scenario}
+                  presented={presented2}
+                  onPresent={() => setPresented2(true)}
+                  unityReady={unityReady}
+                />
+              )}
+              {step === "4-record" && (
+                <div className="space-y-4">
+                  <SectionLabel
+                    index={1}
+                    title="Reflection · รอบที่ 2"
+                    subtitle="ให้ Feedback อีกครั้ง"
+                  />
+                  <StageRecord
+                    isRetry
+                    hint={
+                      selectedGoals[0] ?? customGoal ?? "ลองเริ่มด้วยการชื่นชมจุดแข็งที่เจาะจงก่อน"
+                    }
+                    onRecordingChange={setIsRecording}
+                    onDone={(result) => {
+                      setTranscript2(result.transcript);
+                      setDuration2(result.seconds);
+                      setAudioUrl2((prev) => {
+                        if (prev) URL.revokeObjectURL(prev);
+                        return result.audioUrl;
+                      });
+                      setStep("4-compare");
+                    }}
+                  />
+                </div>
+              )}
+              {step === "4-compare" &&
+                (round2Waiting ? (
+                  <AiWaitingCard />
+                ) : (
+                  <Stage4Compare
+                    scores1={scores1}
+                    scores2={scores2}
+                    improvementSummary={report2?.improvementSummary}
+                    onNext={() => {
+                      if (sessionId) {
+                        updateSession(sessionId, {
+                          finalSummary: null,
+                          stage4: {
+                            presented: presented2,
+                            transcript: transcript2,
+                            durationSeconds: duration2,
+                            recordingUrl: null,
+                            aiScores: scores2,
+                            emotion,
+                            completedAt: serverTimestamp(),
+                          },
+                        }).catch((e) => console.warn("Firestore session stage4 update failed", e));
+                      }
+                      setStep("summary");
+                    }}
+                    onRetry={() => {
+                      void logActivity({
+                        type: "vr_scenario_retried",
+                        scenarioId: scenario.id,
+                        sessionId: sessionId ?? undefined,
+                      });
+                      setAudioUrl2((prev) => {
+                        if (prev) URL.revokeObjectURL(prev);
+                        return null;
+                      });
+                      setTranscript2("");
+                      setDuration2(0);
+                      setPresented2(false);
+                      firedRound2.current = false;
+                      firedFinalSummary.current = false;
+                      setEmotion(null);
+                      setReport2(null);
+                      setFinalSummary(null);
+                      setStep("4-vr");
+                    }}
+                  />
+                ))}
+
+              {step === "summary" &&
+                (summaryWaiting ? (
+                  <AiWaitingCard />
+                ) : (
+                  <SummaryDashboard
+                    scenario={scenario}
+                    scores1={scores1}
+                    scores2={scores2}
+                    report1={report1}
+                    report2={report2}
+                    finalSummary={finalSummary}
+                    selectedGoals={selectedGoals}
+                    done={done || mutation.isSuccess}
+                    saving={mutation.isPending}
+                    onSave={() => mutation.mutate()}
+                    onBackList={onBack}
+                    onNextScenario={() => {
+                      const next = SCENARIOS.find((s) => s.order === scenario.order + 1);
+                      if (next) {
+                        // Reset and enter the next scenario via parent state.
+                        onBack();
+                      } else {
+                        navigate({ to: "/posttest" });
+                      }
+                    }}
+                  />
+                ))}
+            </OverlayPanel>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1489,7 +1502,13 @@ function Stage1PresentGate({
 // persistent Unity backdrop. Deliberately adds no card chrome of its own —
 // every Stage* component already renders its own bordered card(s).
 function OverlayPanel({ children, full = false }: { children: React.ReactNode; full?: boolean }) {
-  return <div className={`pointer-events-auto w-full ${full ? "min-h-full [&>div]:min-h-full [&>div]:border-0 [&>div]:p-6 lg:[&>div]:p-10" : "max-w-lg xl:max-w-xl"}`}>{children}</div>;
+  return (
+    <div
+      className={`pointer-events-auto w-full ${full ? "min-h-full [&>div]:min-h-full [&>div]:border-0 [&>div]:p-6 lg:[&>div]:p-10" : "max-w-lg xl:max-w-xl"}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 function SectionLabel({
@@ -2195,7 +2214,6 @@ function Stage3Radar({
   weaknesses: string[];
   onNext: () => void;
 }) {
-  const chart = useCompetencyRadarRadius();
   const data = COMPETENCIES.map((c) => ({
     name: c.label,
     score: scores ? scores[c.key] : 0,
@@ -2211,23 +2229,12 @@ function Stage3Radar({
         <h2 className="mb-4 text-xl font-bold text-slate-deep">สมรรถนะการให้ Feedback 4 มิติ</h2>
 
         <div className="grid min-w-0 gap-6">
-          <div className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%" onResize={chart.onResize}>
-              <RadarChart data={data} outerRadius={chart.radius}>
-                <PolarGrid stroke="#e5e7eb" />
-                <PolarAngleAxis dataKey="name" tick={<CompetencyAxisTick />} tickLine={false} />
-                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                {scores && (
-                  <Radar
-                    name="You"
-                    dataKey="score"
-                    stroke="#059669"
-                    fill="#10b981"
-                    fillOpacity={0.4}
-                  />
-                )}
-              </RadarChart>
-            </ResponsiveContainer>
+          <div className="min-w-0">
+            <GradientRadar
+              data={data}
+              xKey="name"
+              series={scores ? [{ key: "score", label: "คะแนน", color: "#059669" }] : []}
+            />
             {!scores && (
               <div className="-mt-6 text-center text-xs text-slate-text">
                 ไม่มีผลวิเคราะห์จาก AI สำหรับรอบนี้
@@ -2688,7 +2695,6 @@ function SummaryDashboard({
   onBackList: () => void;
   onNextScenario: () => void;
 }) {
-  const chart = useCompetencyRadarRadius();
   const finalScores = scores2 ?? scores1;
   const radarData = COMPETENCIES.map((c) => ({
     name: c.label,
@@ -2713,34 +2719,15 @@ function SummaryDashboard({
 
         <div className="grid min-w-0 gap-6">
           <div>
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%" onResize={chart.onResize}>
-                <RadarChart data={radarData} outerRadius={chart.radius}>
-                  <PolarGrid stroke="#e5e7eb" />
-                  <PolarAngleAxis dataKey="name" tick={<CompetencyAxisTick />} tickLine={false} />
-                  <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                  {scores1 && (
-                    <Radar
-                      name="รอบแรก"
-                      dataKey="v1"
-                      stroke="#d97706"
-                      fill="#f59e0b"
-                      fillOpacity={0.35}
-                      strokeWidth={2}
-                    />
-                  )}
-                  {scores2 && (
-                    <Radar
-                      name="รอบสอง"
-                      dataKey="v2"
-                      stroke="#059669"
-                      fill="#10b981"
-                      fillOpacity={0.4}
-                      strokeWidth={2}
-                    />
-                  )}
-                </RadarChart>
-              </ResponsiveContainer>
+            <div className="min-w-0">
+              <GradientRadar
+                data={radarData}
+                xKey="name"
+                series={[
+                  ...(scores1 ? [{ key: "v1", label: "รอบแรก", color: "#d97706" }] : []),
+                  ...(scores2 ? [{ key: "v2", label: "รอบสอง", color: "#059669" }] : []),
+                ]}
+              />
               {!scores1 && !scores2 && (
                 <div className="-mt-6 text-center text-xs text-slate-text">
                   ไม่มีผลวิเคราะห์จาก AI

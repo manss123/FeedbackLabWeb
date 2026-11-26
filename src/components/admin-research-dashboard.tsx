@@ -300,13 +300,9 @@ function ResearchWorkspace({
       new Set(
         participants.filter((uid) => {
           const profile = userMap.get(uid)?.profile;
-          return [
-            data.codes[uid],
-            profile?.displayName,
-            profile?.email,
-            profile?.university,
-            profile?.faculty,
-          ].some((v) => v?.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+          return [profile?.displayName, profile?.email, profile?.university, profile?.faculty].some(
+            (v) => v?.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+          );
         }),
       ),
     [participants, userMap, data.codes, search],
@@ -440,8 +436,8 @@ function ResearchWorkspace({
               <Search className="absolute left-3 top-3 h-4 w-4 text-slate-text" />
               <input
                 className={`${controlClass} w-full pl-9`}
-                aria-label="ค้นหาชื่อ อีเมล คณะ หรือรหัสผู้เข้าร่วม"
-                placeholder="ชื่อ อีเมล คณะ หรือรหัส"
+                aria-label="ค้นหาชื่อ อีเมล หรือคณะ"
+                placeholder="ชื่อ อีเมล หรือคณะ"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
