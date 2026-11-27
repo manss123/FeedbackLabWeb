@@ -37,12 +37,14 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
+  attachResearchProfiles,
   buildResearchLogs,
   EMPTY_RESEARCH_FILTERS,
   participantIds,
   RESEARCH_COLUMNS,
   RESEARCH_TIMEZONE,
   researchCsv,
+  researchExportColumns,
   TEXT_COLUMNS,
   timestamp,
   type ResearchRow,
@@ -93,7 +95,7 @@ function download(name: string, content: string, type: string) {
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function exportCsv(name: string, rows: ResearchRow[], columns: readonly string[]) {
+function downloadCsv(name: string, rows: ResearchRow[], columns: readonly string[]) {
   download(name, researchCsv(rows, columns), "text/csv;charset=utf-8;");
 }
 
@@ -266,6 +268,7 @@ function ResearchWorkspace({
   refresh,
   range,
   complete,
+  loadRemaining,
   asOf,
 }: ResearchLoadProps) {
   const [filters, setFilters] = useState({ ...EMPTY_RESEARCH_FILTERS, ...range });
@@ -285,11 +288,23 @@ function ResearchWorkspace({
   const [includeText, setIncludeText] = useState(false);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const invalidRange = Boolean(filters.from && filters.to && filters.from > filters.to);
+  const exportStatus = { invalidRange, complete, refreshing, loadRemaining };
   const logs = useMemo(
     () => buildResearchLogs(data, filters, includeText),
     [data, filters, includeText],
   );
   const userMap = useMemo(() => new Map(data.users.map((u) => [u.uid, u])), [data.users]);
+  const profilesByCode = useMemo(() => {
+    const profiles = new Map<string, AdminUserRow["profile"]>();
+    for (const user of data.users) {
+      const code = data.codes[user.uid];
+      if (code && user.profile) profiles.set(code, user.profile);
+    }
+    return profiles;
+  }, [data.users, data.codes]);
+  const withProfiles = (rows: ResearchRow[]) => attachResearchProfiles(rows, profilesByCode);
+  const exportCsv = (name: string, rows: ResearchRow[], columns: readonly string[]) =>
+    downloadCsv(name, withProfiles(rows), researchExportColumns(columns));
   const codeToUid = useMemo(
     () => new Map(Object.entries(data.codes).map(([uid, code]) => [code, uid])),
     [data.codes],
@@ -346,7 +361,8 @@ function ResearchWorkspace({
     data.sessions.filter((s) => timestamp(s.createdAt) === null).length;
 
   const metadata = () => ({
-    schema_version: "feedbacklab-research-2.3",
+    schema_version: "feedbacklab-research-2.4",
+    includes_participant_profile: true,
     server_range: range,
     server_as_of_utc: asOf,
     dataset_complete_for_server_range: complete,
@@ -373,13 +389,14 @@ function ResearchWorkspace({
       JSON.stringify(
         {
           metadata: metadata(),
-          participants: participantRows,
-          assessment_responses: assessmentRows,
-          vr_sessions: vrRows,
-          module_logs: moduleRows,
-          activity_events: activityRows,
-          web_sessions: webRows,
-          learning_steps: stepRows,
+          participants: withProfiles(participantRows),
+          assessment_responses: withProfiles(assessmentRows),
+          vr_sessions: withProfiles(vrRows),
+          module_logs: withProfiles(moduleRows),
+          activity_events: withProfiles(activityRows),
+          video_visits: withProfiles(videoRows),
+          web_sessions: withProfiles(webRows),
+          learning_steps: withProfiles(stepRows),
         },
         null,
         2,
@@ -548,7 +565,7 @@ function ResearchWorkspace({
                 onExport={() =>
                   exportCsv("participants.csv", participantRows, RESEARCH_COLUMNS.participants)
                 }
-                disabled={invalidRange || !complete}
+                exportStatus={exportStatus}
               />
               <ResearchTable
                 rows={participantRows}
@@ -634,7 +651,7 @@ function ResearchWorkspace({
                     title="ประวัติการฝึกและการสะท้อนคิด"
                     description="ตรวจขั้นที่มีข้อมูล การฝึกซ้ำที่เชื่อม session ได้ และคะแนนก่อน–หลังฝึกของแต่ละรายการ"
                     onExport={() => exportCsv("vr_sessions.csv", vrRows, vrColumns)}
-                    disabled={invalidRange || !complete}
+                    exportStatus={exportStatus}
                   />
                   <ResearchTable
                     rows={vrRows}
@@ -676,7 +693,7 @@ function ResearchWorkspace({
                     onExport={() =>
                       exportCsv("module_logs.csv", moduleRows, RESEARCH_COLUMNS.modules)
                     }
-                    disabled={invalidRange || !complete}
+                    exportStatus={exportStatus}
                   />
                   <ResearchTable
                     rows={moduleRows}
@@ -711,7 +728,7 @@ function ResearchWorkspace({
                 onExport={() =>
                   exportCsv("activity_events.csv", activityRows, RESEARCH_COLUMNS.activity)
                 }
-                disabled={invalidRange || !complete}
+                exportStatus={exportStatus}
               />
               <Field label="ชนิดกิจกรรม">
                 <select
@@ -733,7 +750,7 @@ function ResearchWorkspace({
                     title="สรุปการเปิดวิดีโอ"
                     description="หนึ่งแถวต่อการเปิดตัวเล่นหนึ่งครั้ง รวมช่วงเล่น–หยุดในรอบเดียวกัน เฉพาะข้อมูลในตัวกรอง ไม่ใช่จำนวนครั้งที่ดูครบ"
                     onExport={() => exportCsv("video_visits.csv", videoRows, VIDEO_SUMMARY_COLUMNS)}
-                    disabled={invalidRange || !complete}
+                    exportStatus={exportStatus}
                   />
                   <ResearchTable
                     rows={videoRows}
@@ -876,7 +893,7 @@ function ResearchWorkspace({
                 title="การใช้งานเว็บแยก session"
                 description="หนึ่งแถวต่อ session ของเอกสารหรือแท็บ · เทียบช่วง heartbeat ตามนาฬิกาเครื่อง ไม่ยืนยันจำนวนอุปกรณ์จริง"
                 onExport={() => exportCsv("web_sessions.csv", webRows, RESEARCH_COLUMNS.web)}
-                disabled={invalidRange || !complete}
+                exportStatus={exportStatus}
               />
               <ResearchTable
                 rows={webRows}
@@ -909,7 +926,7 @@ function ResearchWorkspace({
                 title="เวลาแต่ละครั้งที่เข้าขั้นการเรียน"
                 description="แยก run และการเข้าขั้นแต่ละครั้ง รวมแบบประเมิน · ไม่มี event จบจะแสดงเวลาว่าง ไม่ประมาณเติม"
                 onExport={() => exportCsv("learning_steps.csv", stepRows, RESEARCH_COLUMNS.steps)}
-                disabled={invalidRange || !complete}
+                exportStatus={exportStatus}
               />
               <ResearchTable
                 rows={stepRows}
@@ -981,10 +998,12 @@ function ResearchWorkspace({
           <div>
             <h2 className="font-bold text-slate-deep">ส่งออกชุดข้อมูลสำหรับวิเคราะห์</h2>
             <p className="mt-1 text-sm text-slate-text">
-              ทุกไฟล์ใช้รหัสผู้เข้าร่วมเดียวกัน ไม่ใส่ชื่อ อีเมล หรือ UID · CSV
-              ส่งออกทุกแถวที่ผ่านตัวกรอง รวมหน้าที่ไม่ได้เปิดอยู่
+              ชุดข้อมูลผู้เรียนรวมชื่อ อีเมล และข้อมูลพื้นฐานจากโปรไฟล์
+              โดยใช้รหัสผู้เข้าร่วมเชื่อมข้ามตาราง · CSV ส่งออกทุกแถวที่ผ่านตัวกรอง
+              รวมหน้าที่ไม่ได้เปิดอยู่
             </p>
           </div>
+          <ExportStatus {...exportStatus} />
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -1007,7 +1026,7 @@ function ResearchWorkspace({
             <Button
               variant="outline"
               onClick={() =>
-                exportCsv("research_codebook.csv", researchCodebook(includeText), [
+                downloadCsv("research_codebook.csv", researchCodebook(includeText), [
                   "dataset",
                   "field",
                   "definition",
@@ -1184,16 +1203,43 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     </label>
   );
 }
+type ExportState = Pick<ResearchLoadProps, "complete" | "refreshing" | "loadRemaining"> & {
+  invalidRange: boolean;
+};
+
+function ExportStatus({ invalidRange, complete, refreshing, loadRemaining }: ExportState) {
+  if (invalidRange) {
+    return <p className="text-sm text-destructive">กรุณาเลือกวันเริ่มต้นไม่เกินวันสิ้นสุด</p>;
+  }
+  if (complete) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="status">
+      <p className="text-sm text-slate-text">
+        {refreshing ? "กำลังโหลดข้อมูล…" : "ต้องโหลดข้อมูลให้ครบก่อนส่งออก"}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={loadRemaining}
+        disabled={refreshing}
+      >
+        โหลดให้ครบในช่วงนี้
+      </Button>
+    </div>
+  );
+}
+
 function SectionHeader({
   title,
   description,
   onExport,
-  disabled,
+  exportStatus,
 }: {
   title: string;
   description: string;
   onExport: () => void;
-  disabled: boolean;
+  exportStatus: ExportState;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
@@ -1201,10 +1247,17 @@ function SectionHeader({
         <h2 className="font-bold text-slate-deep">{title}</h2>
         <p className="mt-1 max-w-3xl text-sm text-slate-text">{description}</p>
       </div>
-      <Button variant="outline" onClick={onExport} disabled={disabled}>
-        <Download className="mr-2 h-4 w-4" />
-        ส่งออกตาราง CSV
-      </Button>
+      <div className="flex flex-col items-start gap-2 sm:items-end">
+        <Button
+          variant="outline"
+          onClick={onExport}
+          disabled={exportStatus.invalidRange || !exportStatus.complete}
+        >
+          <Download className="mr-2 h-4 w-4" />
+          ส่งออกตาราง CSV
+        </Button>
+        <ExportStatus {...exportStatus} />
+      </div>
     </div>
   );
 }

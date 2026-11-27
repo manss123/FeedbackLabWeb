@@ -635,6 +635,53 @@ export const TEXT_COLUMNS = [
   "custom_goal",
 ];
 
+export const RESEARCH_PROFILE_FIELDS = {
+  participant_name: "ชื่อที่แสดงในโปรไฟล์",
+  participant_email: "อีเมลในโปรไฟล์",
+  participant_age: "อายุ (ปี) ตามที่กรอกในโปรไฟล์",
+  participant_gender: "เพศตามที่กรอกในโปรไฟล์",
+  participant_university: "มหาวิทยาลัย",
+  participant_faculty: "คณะ",
+  participant_department: "สาขาวิชา",
+  participant_teaching_experience_years: "ประสบการณ์การสอน (ปี)",
+  participant_teaching_subjects_json: "รายวิชาที่สอน (JSON array)",
+  participant_teaching_levels_json: "ระดับชั้นที่สอน (JSON array)",
+  participant_learning_goal_weeks: "เป้าหมายระยะเวลาเรียน (สัปดาห์)",
+};
+
+export function researchExportColumns(columns: readonly string[]): string[] {
+  return columns.flatMap((field) =>
+    field === "participant_code" ? [field, ...Object.keys(RESEARCH_PROFILE_FIELDS)] : [field],
+  );
+}
+
+export function attachResearchProfiles(
+  rows: ResearchRow[],
+  profilesByCode: ReadonlyMap<string, AdminUserRow["profile"]>,
+): ResearchRow[] {
+  return rows.map((row) => {
+    const profile = profilesByCode.get(String(row.participant_code));
+    return {
+      ...row,
+      participant_name: profile?.displayName ?? null,
+      participant_email: profile?.email ?? null,
+      participant_age: profile?.age ?? null,
+      participant_gender: profile?.gender ?? null,
+      participant_university: profile?.university ?? null,
+      participant_faculty: profile?.faculty ?? null,
+      participant_department: profile?.department ?? null,
+      participant_teaching_experience_years: profile?.teachingExperienceYears ?? null,
+      participant_teaching_subjects_json: profile?.teachingSubjects
+        ? JSON.stringify(profile.teachingSubjects)
+        : null,
+      participant_teaching_levels_json: profile?.teachingLevels
+        ? JSON.stringify(profile.teachingLevels)
+        : null,
+      participant_learning_goal_weeks: profile?.learningGoalWeeks ?? null,
+    } satisfies ResearchRow & Record<keyof typeof RESEARCH_PROFILE_FIELDS, ResearchValue>;
+  });
+}
+
 export function researchCsv(rows: ResearchRow[], columns: readonly string[]): string {
   const escape = (value: ResearchValue | undefined) => {
     let text = value == null ? "" : String(value);

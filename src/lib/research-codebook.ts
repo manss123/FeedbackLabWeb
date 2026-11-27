@@ -1,5 +1,12 @@
-import { RESEARCH_COLUMNS, TEXT_COLUMNS, type ResearchRow } from "@/lib/research-log";
+import {
+  RESEARCH_COLUMNS,
+  RESEARCH_PROFILE_FIELDS,
+  researchExportColumns,
+  TEXT_COLUMNS,
+  type ResearchRow,
+} from "@/lib/research-log";
 import { ASSESSMENT_COLUMNS } from "./assessment-research";
+import { VIDEO_SUMMARY_COLUMNS } from "./video-summary";
 
 export const RESEARCH_NOTES = [
   "ชุดข้อมูลจำกัดตาม server_range และ server_as_of_utc: event/session กรอง createdAt ที่ server; รายชื่อผู้เรียนไม่กรองวันที่สมัคร; ไม่ใช่ประวัติทั้งหมดหรือ snapshot แบบ atomic",
@@ -45,6 +52,12 @@ const descriptions: Record<string, string> = {
     "รอบบันทึก heartbeat ที่ตั้งไว้: 60 วินาทีสำหรับรุ่นลดความถี่; null คือข้อมูลรุ่นเดิม เก็บตัวอย่างเวลาภายในทุก 15 วินาที",
   video_id: "YouTube video ID",
   video_visit_id: "รหัสการเปิดตัวเล่นหนึ่งครั้ง รวมหลายช่วงเล่น/หยุด",
+  first_observed_at_utc: "เวลาเริ่มที่สังเกตได้ครั้งแรกของการเปิดวิดีโอ",
+  last_observed_at_utc: "เวลาสุดท้ายที่สังเกตได้ของการเปิดวิดีโอ",
+  reached_end: "พบสถานะเล่นถึงท้ายวิดีโอ",
+  exit_observed: "พบเหตุการณ์ออกจากตัวเล่น",
+  error_count: "จำนวนรายการสังเกตที่พบข้อผิดพลาด",
+  observation_count: "จำนวนรายการสังเกตของการเปิดวิดีโอครั้งนี้",
   video_is_test: "true = เนื้อหาทดสอบ ไม่ควรใช้เป็นผลการเรียนเนื้อหาจริง",
   video_player_state:
     "สถานะปลายช่วง: -1 ยังไม่เริ่ม/ผิดพลาด, 0 จบ, 1 เล่น, 2 หยุด, 3 buffering, 5 cued; ดู reason และ error ประกอบ",
@@ -174,12 +187,14 @@ export function researchCodebook(includeText: boolean): ResearchRow[] {
   return [
     ...Object.entries(RESEARCH_COLUMNS),
     ["assessment_responses", ASSESSMENT_COLUMNS] as const,
+    ["video_visits", VIDEO_SUMMARY_COLUMNS] as const,
   ].flatMap(([dataset, fields]) => {
     const columns = dataset === "vr" && includeText ? [...fields, ...TEXT_COLUMNS] : fields;
-    return columns.map((field) => ({
+    return researchExportColumns(columns).map((field) => ({
       dataset,
       field,
       definition:
+        RESEARCH_PROFILE_FIELDS[field as keyof typeof RESEARCH_PROFILE_FIELDS] ??
         (dataset === "assessment_responses"
           ? (assessmentDefinitions[field] ??
             (field.startsWith("rank_")

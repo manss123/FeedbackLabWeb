@@ -12,6 +12,7 @@ export interface ResearchLoadProps {
   refresh: () => void;
   range: { from: string; to: string };
   complete: boolean;
+  loadRemaining: () => void;
   asOf: string;
 }
 function defaultRange() {
@@ -121,6 +122,7 @@ function ResearchPages({
     };
   }, [query.data]);
   const loadAll = async () => {
+    if (query.isFetching || loadingAll || !query.hasNextPage) return;
     stopped.current = false;
     setLoadingAll(true);
     try {
@@ -197,6 +199,13 @@ function ResearchPages({
           data,
           range,
           complete,
+          loadRemaining: () => {
+            if (query.isError && !query.hasNextPage) {
+              void client.resetQueries({ queryKey, exact: true });
+            } else {
+              void loadAll();
+            }
+          },
           asOf: query.data.pages[0].asOf,
           loadedAt: query.dataUpdatedAt,
           refreshing: query.isFetching || loadingAll,

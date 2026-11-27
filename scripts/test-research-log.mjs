@@ -14,14 +14,50 @@ runInNewContext(
   { exports: module.exports, module, crypto: webcrypto, TextEncoder },
 );
 const {
+  attachResearchProfiles,
   buildResearchLogs,
   EMPTY_RESEARCH_FILTERS,
   inDateRange,
   makeParticipantCodes,
   participantIds,
   researchCsv,
+  researchExportColumns,
   RESEARCH_COLUMNS,
 } = module.exports;
+
+test("identified exports join by participant code and keep rows with missing profiles", () => {
+  const rows = [
+    { participant_code: "P-b", score: 9 },
+    { participant_code: "P-a", score: 4 },
+    { participant_code: "P-old", score: 2 },
+  ];
+  const profiles = new Map([
+    [
+      "P-a",
+      {
+        displayName: "=Example",
+        email: "a@example.test",
+        age: 40,
+        teachingSubjects: ["ภาษาไทย", "วิทยาศาสตร์"],
+      },
+    ],
+    ["P-b", { displayName: "Learner B", age: 35 }],
+  ]);
+  const result = attachResearchProfiles(rows, profiles);
+  assert.equal(result[0].participant_name, "Learner B");
+  assert.equal(result[1].participant_email, "a@example.test");
+  assert.equal(result[1].participant_age, 40);
+  assert.equal(
+    result[1].participant_teaching_subjects_json,
+    JSON.stringify(["ภาษาไทย", "วิทยาศาสตร์"]),
+  );
+  assert.equal(result[2].participant_age, null);
+  assert.equal(result[2].score, 2);
+  assert.equal(rows[1].participant_email, undefined);
+  const csv = researchCsv(result, researchExportColumns(["participant_code", "score"]));
+  assert.match(csv, /"participant_code","participant_name","participant_email","participant_age"/);
+  assert.match(csv, /"P-a","'=Example","a@example.test","40"/);
+});
 const score = (overall) => ({
   overall,
   speechClarity: overall,

@@ -2,7 +2,12 @@ import type { ActivityMeasurements } from "@/types/activity.types";
 import type { AssessmentPhase, AssessmentResult } from "./assessment";
 import { httpsCallable } from "firebase/functions";
 import { getFirebaseFunctions } from "@/lib/firebase";
-import type { SessionAiScores, SessionEmotion, UserLearnerProgress } from "@/lib/firestore";
+import type {
+  SessionAiScores,
+  SessionEmotion,
+  UserLearnerProgress,
+  UserProfile,
+} from "@/lib/firestore";
 import type { ActivityEventType } from "@/types/activity.types";
 
 // Same shapes as UserDoc/SessionDoc (src/lib/firestore.ts), but every
@@ -13,15 +18,7 @@ import type { ActivityEventType } from "@/types/activity.types";
 export interface AdminUserRow {
   assessmentResults?: Partial<Record<AssessmentPhase, AssessmentResult>>;
   uid: string;
-  profile: {
-    displayName: string | null;
-    email: string;
-    avatarUrl: string | null;
-    university: string | null;
-    faculty: string | null;
-    department: string | null;
-    teachingExperienceYears: number | null;
-  };
+  profile: UserProfile;
   consent: {
     documentVersion: string;
     researchConsent: boolean;
