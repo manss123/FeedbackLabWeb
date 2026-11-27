@@ -79,10 +79,13 @@ export function AdminMonitoring({
           </p>
           {summary.activity.length ? (
             <>
-              <div className="mt-6" role="img" aria-label="กราฟแท่งจำนวนผู้เรียนที่พบกิจกรรมต่อวัน">
+              <div className="mt-6">
                 <GradientBars
                   data={summary.activity}
                   xKey="day"
+                  integerTicks
+                  showValues={false}
+                  ariaLabel="กราฟแท่งจำนวนผู้เรียนที่พบกิจกรรมต่อวัน ดูข้อมูลได้ที่อ่านตัวเลขรายวัน"
                   series={[{ key: "learners", label: "ผู้เรียน (คน)", color: "#0284c7" }]}
                 />
               </div>
@@ -121,10 +124,12 @@ export function AdminMonitoring({
           </p>
           {modules.length ? (
             <>
-              <div className="mt-6" role="img" aria-label="กราฟผู้เรียนที่เริ่มและจบแต่ละบท">
+              <div className="mt-6">
                 <GradientBars
                   data={summary.learning}
                   xKey="module"
+                  integerTicks
+                  ariaLabel="กราฟแท่งจำนวนผู้เรียนที่เริ่มและจบแต่ละบท"
                   series={[
                     { key: "started", label: "เริ่มบทเรียน", color: "#0284c7" },
                     { key: "completed", label: "จบบทเรียน", color: "#059669" },

@@ -74,12 +74,18 @@ export function GradientBars({
   series,
   max,
   threshold,
+  integerTicks = false,
+  showValues = true,
+  ariaLabel = "กราฟแท่งเปรียบเทียบคะแนน ดูข้อมูลตัวเลขได้ใต้กราฟ",
 }: {
   data: Row[];
   xKey: string;
   series: ChartSeries[];
   max?: number;
   threshold?: number;
+  integerTicks?: boolean;
+  showValues?: boolean;
+  ariaLabel?: string;
 }) {
   const id = useId().replace(/:/g, "");
   const ceiling =
@@ -88,6 +94,10 @@ export function GradientBars({
       1,
       ...data.flatMap((d) => series.map((s) => (numeric(d[s.key]) ? (d[s.key] as number) : 0))),
     );
+  const tickStep = integerTicks ? Math.max(1, Math.ceil(ceiling / 4)) : ceiling / 4;
+  const tickCount = integerTicks ? Math.ceil(ceiling / tickStep) : 4;
+  const ticks = Array.from({ length: tickCount + 1 }, (_, index) => index * tickStep);
+  const axisMax = integerTicks ? tickCount * tickStep : ceiling;
   return (
     <div className="min-w-0">
       <div className="h-64 sm:h-72">
@@ -103,7 +113,7 @@ export function GradientBars({
               range: [left, w - 12],
               padding: 0.3,
             });
-            const y = scaleLinear({ domain: [0, ceiling], range: [bottom, 24] });
+            const y = scaleLinear({ domain: [0, axisMax], range: [bottom, 24] });
             const bw = Math.min(64, x.bandwidth() / Math.max(series.length, 1));
             return (
               <svg
@@ -111,7 +121,7 @@ export function GradientBars({
                 height="100%"
                 viewBox={`0 0 ${w} ${h}`}
                 role="img"
-                aria-label="กราฟแท่งเปรียบเทียบคะแนน ดูข้อมูลตัวเลขได้ใต้กราฟ"
+                aria-label={ariaLabel}
               >
                 {series.map((s, i) => (
                   <LinearGradient
@@ -123,24 +133,24 @@ export function GradientBars({
                     toOpacity={0.75}
                   />
                 ))}
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <g key={n}>
+                {ticks.map((tick, index) => (
+                  <g key={index}>
                     <line
                       x1={left}
                       x2={w - 12}
-                      y1={y((ceiling * n) / 4)}
-                      y2={y((ceiling * n) / 4)}
+                      y1={y(tick)}
+                      y2={y(tick)}
                       stroke="#e2e8f0"
                       strokeDasharray="3 5"
                     />
                     <text
                       x={left - 8}
-                      y={y((ceiling * n) / 4) + 4}
+                      y={y(tick) + 4}
                       textAnchor="end"
                       fontSize={11}
                       fill="#64748b"
                     >
-                      {fmt((ceiling * n) / 4)}
+                      {fmt(tick)}
                     </text>
                   </g>
                 ))}
@@ -218,7 +228,7 @@ export function GradientBars({
         </ParentSize>
       </div>
       <Legend series={series} />
-      <Values data={data} xKey={xKey} series={series} />
+      {showValues && <Values data={data} xKey={xKey} series={series} />}
     </div>
   );
 }
