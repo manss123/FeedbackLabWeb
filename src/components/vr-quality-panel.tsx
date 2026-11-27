@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { GradientRadar } from "./analytics-charts";
 import type { SessionAiScores } from "@/lib/firestore";
-import type { FinalSummaryReport } from "@/types/unity.types";
+import type { VrRoundScores } from "@/lib/vr-round-scores";
 
 export const qualityAxes = [
   { key: "speechClarity", label: "Speech Clarity · ความชัดเจนของข้อความ" },
@@ -33,34 +33,25 @@ export function QualityRadar({
     />
   );
 }
-type QualityScenario = {
-  scenarioId: string;
-  sessionId: string | null;
-  scores1: SessionAiScores | null;
-  scores2: SessionAiScores | null;
-  round2: number | null;
-  finalSummary?: FinalSummaryReport | null;
-};
 export function VrQualityPanel({
   scenarios,
   loading,
   error,
 }: {
-  scenarios: QualityScenario[];
+  scenarios: VrRoundScores["scenarios"];
   loading?: boolean;
   error?: boolean;
 }) {
   const [scenario, setScenario] = useState("s1");
   const selected = scenarios.find((s) => s.scenarioId === scenario);
-  const ready = selected?.round2 !== null && selected?.round2 !== undefined;
-  const report = ready ? selected?.finalSummary : null;
+  const report = selected?.finalSummary;
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">มิติคุณภาพการให้ Feedback VR ก่อน–หลัง</h2>
           <p className="mt-1 text-sm text-slate-500">
-            เปรียบเทียบ 4 มิติจากการฝึกครั้งล่าสุดของแต่ละบท · คะแนนเต็ม 100
+            เปรียบเทียบ 4 มิติจากการฝึกครั้งล่าสุดที่จบของแต่ละบท · คะแนนเต็ม 100
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -78,6 +69,12 @@ export function VrQualityPanel({
           </select>
         </label>
       </div>
+      {!loading && !error && selected?.latestAttemptIncomplete && (
+        <p role="status" className="mt-3 text-sm text-amber-700">
+          ยังไม่ได้ทำรอบล่าสุดครบสมบูรณ์
+          {selected.sessionId ? " · แสดงผลจากครั้งล่าสุดที่ฝึกจบ" : ""}
+        </p>
+      )}
       {loading ? (
         <p role="status" className="py-8">
           กำลังโหลดผลการฝึก…
@@ -87,15 +84,13 @@ export function VrQualityPanel({
           โหลดผลการฝึกไม่สำเร็จ
         </p>
       ) : !selected?.sessionId ? (
-        <p className="py-8 text-slate-500">ยังไม่มีผลการฝึกบทนี้</p>
+        <p className="py-8 text-slate-500">ยังไม่มีผลการฝึกที่จบครบสองรอบสำหรับบทนี้</p>
       ) : (
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
           <QualityRadar first={selected.scores1} second={selected.scores2} />
           <aside className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/60 via-white to-sky-50/50 p-5">
             <h3 className="font-bold text-violet-800">คำแนะนำจาก AI หลังฝึกสองรอบ</h3>
-            {!ready ? (
-              <p className="mt-4 text-amber-700">ยังไม่จบรอบสอง</p>
-            ) : !report ? (
+            {!report ? (
               <p className="mt-4 text-slate-500">
                 ไม่มีคำแนะนำ AI ที่บันทึกไว้สำหรับการฝึกครั้งนี้
               </p>

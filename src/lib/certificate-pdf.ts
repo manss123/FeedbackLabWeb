@@ -35,6 +35,7 @@ const ANCHORS = {
 // since the embedded image's own aspect ratio is preserved so it never
 // distorts) is kept small enough to clear the paragraph text above.
 const SIGNATURE_ANCHOR = { centerX: 0.504, bottomY: 0.826, width: 0.105 };
+const SIGNATORY = "(ผู้ช่วยศาสตราจารย์ ดร. ปิยะฉัตร จิตต์ธรรม)";
 
 const INK = rgb(0.11, 0.17, 0.38);
 const GOLD = rgb(0xbb / 255, 0x96 / 255, 0x63 / 255); // #BB9663, matches the template's gold accents
@@ -106,6 +107,17 @@ export async function generateCertificatePdf(fields: CertificateFields): Promise
     width: sigWidthPt,
     height: sigHeightPt,
   });
+
+  // Cover the dotted name placeholder printed into the template, below the signature line.
+  const placeholder = toPagePt({ x: 0.417, y: 0.872 });
+  page.drawRectangle({
+    ...placeholder,
+    width: 0.185 * PAGE_PT.width,
+    height: 0.026 * PAGE_PT.height,
+    color: rgb(248 / 255, 247 / 255, 245 / 255),
+  });
+  const signatory = toPagePt({ x: SIGNATURE_ANCHOR.centerX, y: 0.859 });
+  drawCentered(page, SIGNATORY, regularFont, 12, signatory.x, signatory.y);
 
   const namePt = toPagePt(ANCHORS.name);
   drawCentered(page, fields.fullName, semiBoldFont, ANCHORS.name.size, namePt.x, namePt.y, GOLD);

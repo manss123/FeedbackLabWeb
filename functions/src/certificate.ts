@@ -63,7 +63,7 @@ export async function issueCertificate(db: Firestore, uid: string): Promise<Cert
     const counterRef = db.collection("counters").doc(`certificates_${year}`);
     const counterSnap = await tx.get(counterRef);
     const next = ((counterSnap.data()?.count as number | undefined) ?? 0) + 1;
-    const certificateId = `LI-MU-${year}-${String(next).padStart(4, "0")}`;
+    const certificateId = `IL-MU-${year}-${String(next).padStart(4, "0")}`;
     const certificate: CertificateInfo = { issuedAt: Timestamp.now(), certificateId };
 
     tx.set(counterRef, { count: next }, { merge: true });

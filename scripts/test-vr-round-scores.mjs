@@ -14,12 +14,15 @@ runInNewContext(
   { module, exports: module.exports },
 );
 const { summarizeVrRounds } = module.exports;
-const session = (id, scenarioId, created, first, second) => ({
+const session = (id, scenarioId, created, first, second, completed = second !== null) => ({
   id,
   scenarioId,
   createdAt: { toMillis: () => created },
   stage3: { aiScores: { overall: first } },
-  stage4: { aiScores: { overall: second } },
+  stage4: {
+    aiScores: { overall: second },
+    completedAt: completed ? { toMillis: () => created } : null,
+  },
 });
 test("quality dimensions and AI advice always belong to the same latest attempt", () => {
   const older = session("old", "s1", 1, 80, 90);
@@ -36,27 +39,39 @@ test("quality dimensions and AI advice always belong to the same latest attempt"
   result = summarizeVrRounds([latest, older]).scenarios[0];
   assert.equal(result.finalSummary.recommendation, "new advice");
 });
-test("latest unfinished attempt never borrows second-round scores from an older attempt", () => {
-  const r = summarizeVrRounds([
-    session("old", "s1", 1, 20, 70),
-    session("new", "s1", 2, 40, null),
-    session("s2", "s2", 1, 60, 80),
-  ]);
-  assert.equal(r.scenarios[0].sessionId, "new");
-  assert.equal(r.scenarios[0].round1, 40);
-  assert.equal(r.scenarios[0].round2, null);
-  assert.equal(r.pairedCount, 1);
-  assert.equal(r.round1, 60);
-  assert.equal(r.round2, 80);
+test("an unfinished replay preserves both scores and advice from the last completed attempt", () => {
+  const old = session("old", "s1", 1, 20, 70);
+  old.finalSummary = { recommendation: "Keep this advice during the replay" };
+  const replay = session("new", "s1", 2, 40, 90, false);
+  const r = summarizeVrRounds([old, replay, session("s2", "s2", 1, 60, 80)]);
+  assert.equal(r.scenarios[0].sessionId, "old");
+  assert.equal(r.scenarios[0].latestAttemptIncomplete, true);
+  assert.equal(r.scenarios[0].round1, 20);
+  assert.equal(r.scenarios[0].round2, 70);
+  assert.equal(r.scenarios[0].finalSummary, old.finalSummary);
+  assert.equal(r.pairedCount, 2);
+  assert.equal(r.round1, 40);
+  assert.equal(r.round2, 75);
+  replay.stage4.completedAt = { toMillis: () => 3 };
+  replay.finalSummary = { recommendation: "Updated advice" };
+  const completed = summarizeVrRounds([replay, old]).scenarios[0];
+  assert.equal(completed.sessionId, "new");
+  assert.equal(completed.latestAttemptIncomplete, false);
+  assert.equal(completed.round2, 90);
+  assert.equal(completed.finalSummary, replay.finalSummary);
 });
-test("latest is selected by creation date regardless of input order, even before any scores", () => {
+test("a first unfinished attempt has no completed result, and a replay retains the old result regardless of input order", () => {
   const rows = [session("new", "s1", 5, null, null), session("old", "s1", 1, 100, 100)];
   for (const input of [rows, [...rows].reverse()]) {
     const r = summarizeVrRounds(input);
-    assert.equal(r.scenarios[0].sessionId, "new");
-    assert.equal(r.round1, null);
-    assert.equal(r.pairedCount, 0);
+    assert.equal(r.scenarios[0].sessionId, "old");
+    assert.equal(r.scenarios[0].latestAttemptIncomplete, true);
+    assert.equal(r.round1, 100);
   }
+  const first = summarizeVrRounds(rows.slice(0, 1));
+  assert.equal(first.scenarios[0].sessionId, null);
+  assert.equal(first.scenarios[0].latestAttemptIncomplete, true);
+  assert.equal(first.pairedCount, 0);
 });
 test("five lessons contribute once each; zero is a real score", () => {
   const rows = Array.from({ length: 5 }, (_, i) =>

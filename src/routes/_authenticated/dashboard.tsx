@@ -114,7 +114,10 @@ function CertificatePage() {
   const vr = vrScores.data;
   const selectedVr =
     vrScenario === "all" ? vr : vr?.scenarios.find((s) => s.scenarioId === vrScenario);
-  const incompleteVr = vr?.scenarios.filter((s) => s.sessionId && s.round2 === null) ?? [];
+  const incompleteVr = vr?.scenarios.filter((s) => s.latestAttemptIncomplete) ?? [];
+  const unfinishedShown = incompleteVr.filter(
+    (s) => vrScenario === "all" || s.scenarioId === vrScenario,
+  );
   const certificateIssued = !!state?.certificate_issued;
   const surveyDoneCount = Object.values(data?.survey ?? {}).filter(Boolean).length;
 
@@ -266,7 +269,7 @@ function CertificatePage() {
                 ? vr?.pairedCount === 5
                   ? "คะแนนเฉลี่ยจากการฝึกทั้งสองรอบ ครบ 5 บทเรียน"
                   : `คะแนนเฉลี่ยจากการฝึกทั้งสองรอบ ${vr?.pairedCount ?? 0} จาก 5 บทเรียน`
-                : `คะแนนการฝึก ${vrScenario.toUpperCase()} · ครั้งล่าสุด`
+                : `คะแนนการฝึก ${vrScenario.toUpperCase()} · ครั้งล่าสุดที่ฝึกจบ`
             }
             controls={
               <div className="mt-4 space-y-3">
@@ -286,7 +289,7 @@ function CertificatePage() {
                   </select>
                 </label>
                 <p className="text-xs text-slate-text">
-                  ใช้การฝึกครั้งล่าสุดของแต่ละบทเท่านั้น ภาพรวมเฉลี่ยเฉพาะบทที่มีคะแนนครบทั้งสองรอบ
+                  ใช้การฝึกครั้งล่าสุดที่จบของแต่ละบท ภาพรวมเฉลี่ยเฉพาะบทที่มีคะแนนครบทั้งสองรอบ
                 </p>
                 {vrScores.isLoading ? (
                   <p role="status" className="text-sm">
@@ -299,18 +302,11 @@ function CertificatePage() {
                       ลองอีกครั้ง
                     </button>
                   </p>
-                ) : vrScenario === "all" ? (
-                  incompleteVr.length > 0 && (
-                    <p className="text-sm text-amber-700">
-                      {incompleteVr.map((s) => s.scenarioId.toUpperCase()).join(", ")} ·
-                      ยังไม่จบรอบสอง
-                    </p>
-                  )
                 ) : (
-                  vr?.scenarios.find((s) => s.scenarioId === vrScenario)?.sessionId &&
-                  selectedVr?.round2 === null && (
-                    <p role="status" className="text-sm font-medium text-amber-700">
-                      ยังไม่จบรอบสอง
+                  unfinishedShown.length > 0 && (
+                    <p className="text-sm text-amber-700">
+                      {unfinishedShown.map((s) => s.scenarioId.toUpperCase()).join(", ")} ·
+                      ยังไม่ได้ทำรอบล่าสุดครบสมบูรณ์
                     </p>
                   )
                 )}
