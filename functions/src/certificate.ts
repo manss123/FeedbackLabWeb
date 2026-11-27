@@ -1,13 +1,11 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
-import { ASSESSMENT_VERSION, isPosttestPassed } from "./assessment";
+import { ASSESSMENT_VERSION, isPosttestPassed, MODULE_IDS, SCENARIO_IDS } from "./assessment";
 
 // Keep in sync with src/lib/questionnaires.ts / modules.tsx / vr-simulation.tsx —
 // functions/ is a separate TS project and can't import client-side content
 // directly. Same constants index.ts's admin QA tool already keeps in sync.
 const QUESTIONNAIRE_KEYS = ["lme", "sss", "srl", "ux"] as const;
-const MODULE_IDS = ["m1", "m2", "m3", "m4", "m5"];
-const SCENARIO_IDS = ["s1", "s2", "s3", "s4", "s5"];
 
 export interface CertificateInfo {
   issuedAt: Timestamp;

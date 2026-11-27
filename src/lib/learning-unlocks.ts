@@ -24,6 +24,14 @@ export function canOpenVr(state: LearningProgress | undefined) {
   );
 }
 
+export function canOpenPosttest(state: LearningProgress | undefined) {
+  return (
+    !!state &&
+    canOpenVr(state) &&
+    SCENARIO_SEQUENCE.every((id) => state.completed_scenarios.includes(id))
+  );
+}
+
 export function canOpenScenario(state: LearningProgress | undefined, id: string) {
   const index = SCENARIO_SEQUENCE.findIndex((scenarioId) => scenarioId === id);
   return (

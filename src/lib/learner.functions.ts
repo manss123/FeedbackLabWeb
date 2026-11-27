@@ -222,11 +222,8 @@ function computeState(input: {
     certificateIssued,
   } = input;
 
-  // Strict canonical order — nothing actually blocks a learner from
-  // visiting /posttest or /survey before finishing modules/VR (only pretest
-  // gates posttest), so each stage must be individually confirmed done, not
-  // inferred from a later one being done (surveyCompleted alone used to
-  // short-circuit straight to "certificate" even with 0/5 modules).
+  // Confirm each stage independently so a saved result from a later stage
+  // does not mark earlier stages as complete.
   let current_stage: MockLearnerState["current_stage"];
   if (!consentCompleted) current_stage = "consent";
   else if (!onboardingCompleted) current_stage = "onboarding";

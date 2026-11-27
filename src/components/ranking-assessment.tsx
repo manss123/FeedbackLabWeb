@@ -43,6 +43,7 @@ import {
 } from "@/lib/assessment";
 import { submitRankingAssessment } from "@/lib/assessment.functions";
 import { getLearnerOverview } from "@/lib/learner.functions";
+import { canOpenPosttest, canOpenVr } from "@/lib/learning-unlocks";
 import { logActivity } from "@/lib/activity";
 
 // Fisher-Yates — used to randomize each question's option display order (see
@@ -123,6 +124,13 @@ export function RankingAssessment({ phase }: { phase: AssessmentPhase }) {
   const overview = useQuery({ queryKey: ["learner-overview"], queryFn: getLearnerOverview });
   const results = overview.data?.assessmentResults ?? {};
   const uid = overview.data?.profile?.id;
+  const progress = overview.data?.state;
+  const posttestLocked = phase === "posttest" && !canOpenPosttest(progress);
+  const nextStep = !progress?.pretest_completed
+    ? { to: "/diagnostic", label: "ไปทำแบบทดสอบก่อนเรียน" }
+    : !canOpenVr(progress)
+      ? { to: "/modules", label: "ไปเรียนบทเรียน" }
+      : { to: "/vr-simulation", label: "ไปฝึก VR Simulation" };
   // Mount draft state only after identity is known, so shared devices never reuse another learner's answers.
   return (
     <LearnerShell
@@ -130,7 +138,8 @@ export function RankingAssessment({ phase }: { phase: AssessmentPhase }) {
       displayName={overview.data?.profile?.display_name}
       avatarUrl={overview.data?.profile?.avatar_url}
     >
-      {overview.isLoading ? (
+      {overview.isLoading ||
+      (phase === "posttest" && overview.isFetching && !overview.isFetchedAfterMount) ? (
         <div className="flex min-h-[50vh] items-center justify-center" role="status">
           <Loader2 className="mr-2 size-6 animate-spin text-mint-primary" />
           กำลังโหลดแบบทดสอบ
@@ -147,6 +156,25 @@ export function RankingAssessment({ phase }: { phase: AssessmentPhase }) {
             ลองอีกครั้ง
           </Button>
         </Card>
+      ) : posttestLocked ? (
+        <div className="assessment-form w-full space-y-6 pb-8 font-prompt">
+          <AssessmentHero
+            icon={ClipboardList}
+            kicker="POST-TEST · LOCKED"
+            titlePrefix="แบบทดสอบ"
+            titleHighlight="หลังเรียนยังไม่ปลดล็อก"
+            subtitle="ทำแบบทดสอบก่อนเรียน เรียนครบ 5 โมดูล และฝึก VR ให้จบรอบที่ 2 ครบทั้ง 5 สถานการณ์ก่อนทำแบบทดสอบหลังเรียน"
+          />
+          <div className="app-content-container relative">
+            <Card className="rounded-lg p-8 text-center shadow-none">
+              <Button asChild>
+                <Link to={nextStep.to}>
+                  {nextStep.label} <ArrowRight />
+                </Link>
+              </Button>
+            </Card>
+          </div>
+        </div>
       ) : (
         <AssessmentForm
           key={`${uid}.${phase}`}
@@ -255,12 +283,11 @@ function AssessmentForm({
   );
   const [announcement, setAnnouncement] = useState("");
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const blocked = phase === "posttest" && !initialResults.pretest;
   const timing = useLearningTiming(
     "assessment",
     phase === "pretest" ? "diagnostic" : "posttest",
     "form",
-    !result && !blocked,
+    !result,
   );
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
@@ -300,27 +327,6 @@ function AssessmentForm({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  if (blocked)
-    return (
-      <div className="assessment-form w-full space-y-6 pb-8 font-prompt">
-        <AssessmentHero
-          icon={ClipboardList}
-          kicker="DIAGNOSTIC · REQUIRED"
-          titlePrefix="เริ่มจากแบบทดสอบ"
-          titleHighlight="ก่อนเรียน"
-          subtitle="กรุณาทำแบบทดสอบก่อนเรียนชุดนี้ก่อน เพื่อใช้เปรียบเทียบผลก่อนและหลังเรียน"
-        />
-        <div className="app-content-container relative">
-          <Card className="space-y-4 rounded-lg p-8 text-center shadow-none">
-            <Button asChild>
-              <Link to="/diagnostic">
-                ไปทำแบบทดสอบก่อนเรียน <ArrowRight />
-              </Link>
-            </Button>
-          </Card>
-        </div>
-      </div>
-    );
   if (result)
     return (
       <div className="assessment-form w-full space-y-6 pb-8 font-prompt">

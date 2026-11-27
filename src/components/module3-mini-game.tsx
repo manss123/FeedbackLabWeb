@@ -1,15 +1,12 @@
+import { MiniGameSlotPicker, miniGameCollision, useMiniGameDragSensors } from "./mini-game-drag";
 import { MiniGameScenario } from "./mini-game-scenario";
 import { MiniGameFeedback } from "./mini-game-feedback";
 import { useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
-  KeyboardSensor,
   useDraggable,
   useDroppable,
-  useSensor,
-  useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -50,6 +47,8 @@ const tones = [
   "border-monitor-blue/25 bg-monitor-blue/10 text-monitor-blue",
   "border-monitor-violet/25 bg-monitor-violet/10 text-monitor-violet",
 ];
+const DELIVERY_CARD_ORDER = [0, 4, 8, 2, 6, 1, 5, 7, 3];
+
 function DropZone({ id, children }: { id: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
@@ -73,7 +72,7 @@ function DragCard({ id, text, disabled }: { id: number; text: string; disabled: 
       disabled={disabled}
       {...attributes}
       {...listeners}
-      className={`flex min-h-12 w-full touch-none items-start gap-2 rounded-lg border border-border bg-background p-3 text-left text-sm shadow-sm ${isDragging ? "opacity-30" : ""} ${disabled ? "" : "cursor-grab active:cursor-grabbing"}`}
+      className={`flex min-h-12 w-full touch-manipulation select-none [-webkit-touch-callout:none] items-start gap-2 rounded-lg border border-border bg-background p-3 text-left text-sm shadow-sm ${isDragging ? "opacity-30" : ""} ${disabled ? "" : "cursor-grab active:cursor-grabbing"}`}
     >
       <GripVertical className="mt-0.5 size-4 shrink-0 text-slate-text" />
       <span className="min-w-0 break-words">{text}</span>
@@ -115,10 +114,7 @@ function StepEditor({
     setSubmittedCount(history.length);
     setReview(history.at(-1) ?? null);
   }
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
-  );
+  const sensors = useMiniGameDragSensors();
   function edit(next: number[]) {
     if (locked) return;
     setSelected(next);
@@ -141,7 +137,10 @@ function StepEditor({
     if (over.id === "delivery-pool") return edit(selected.map((n) => (n === id ? -1 : n)));
     const slot = Number(String(over.id).replace("delivery-slot-", ""));
     if (!Number.isInteger(slot) || slot < 0 || slot > 2) return;
-    edit(selected.map((n, i) => (i === slot ? id : n === id ? selected[slot] : n)));
+    placeDelivery(slot, id);
+  }
+  function placeDelivery(slot: number, id: number) {
+    edit(selected.map((n, i) => (i === slot ? id : id >= 0 && n === id ? selected[slot] : n)));
   }
   const ready =
     config.kind === "delivery"
@@ -158,29 +157,22 @@ function StepEditor({
           {config.kind === "delivery" ? (
             <DndContext
               sensors={sensors}
+              collisionDetection={miniGameCollision}
               onDragStart={(e) => setDragging(Number(String(e.active.id).replace("delivery-", "")))}
               onDragEnd={drop}
               onDragCancel={() => setDragging(null)}
             >
               <p className="text-sm text-slate-text">
-                ลากไปวางในช่องที่ตรงกัน ลากกลับฝั่งซ้ายเพื่อคืนตัวเลือก
-                หรือลากตัวเลือกใหม่ไปแทนที่ได้
+                ลากไปวางในช่องหรือแตะเมนูในช่องเพื่อเลือกคำตอบ บนจอสัมผัสให้แตะค้างก่อนลาก
               </p>
               <div className="grid items-start gap-5 min-[1440px]:grid-cols-2">
                 <div className="space-y-3">
                   <h4 className="font-semibold">ตัวเลือกวิธีส่งสาร</h4>
                   <DropZone id="delivery-pool">
                     <div className="space-y-2">
-                      {[0, 4, 8, 2, 6, 1, 5, 7, 3]
-                        .filter((n) => !selected.includes(n))
-                        .map((n) => (
-                          <DragCard
-                            key={n}
-                            id={n}
-                            text={config.options[n].text}
-                            disabled={locked}
-                          />
-                        ))}
+                      {DELIVERY_CARD_ORDER.filter((n) => !selected.includes(n)).map((n) => (
+                        <DragCard key={n} id={n} text={config.options[n].text} disabled={locked} />
+                      ))}
                     </div>
                   </DropZone>
                 </div>
@@ -198,6 +190,15 @@ function StepEditor({
                           />
                         ) : (
                           <p className="py-3 text-sm text-slate-text">ลากตัวเลือกมาวางที่นี่</p>
+                        )}
+                        {!locked && (
+                          <MiniGameSlotPicker
+                            label={slot}
+                            value={selected[i]}
+                            options={config.options.map((option) => option.text)}
+                            order={DELIVERY_CARD_ORDER}
+                            onChange={(id) => placeDelivery(i, id)}
+                          />
                         )}
                       </DropZone>
                     </div>

@@ -20,15 +20,15 @@ const PAGE_PT = { width: 841.89, height: 595.28 };
 // PDF, and nudge these (a change of 0.01 ≈ 1% of the page) until it lines
 // up with the printed labels/lines.
 const ANCHORS = {
-  name: { x: 0.5, y: 0.475, size: 34 },
-  date: { x: 0.193, y: 0.83, size: 15 },
-  certificateId: { x: 0.795, y: 0.83, size: 14 },
+  name: { x: 0.5, y: 0.47, size: 34 },
+  date: { x: 0.191, y: 0.823, size: 15 },
+  certificateId: { x: 0.823, y: 0.823, size: 14 },
 };
 
 // The director's signature — a fixed image (not per-certificate), drawn just
 // above the blank center line. Measured directly from the template's pixels
-// (4000x2828): that line sits at y≈2345px, x 1613–2423px (center ≈2018px,
-// width 810px), and the paragraph text above it ends at y≈2136px. `bottomY`/
+// (4000x2828): that line sits at y≈2344px, x 1612–2428px (center ≈2020px,
+// width 816px) — essentially unchanged from the prior template. `bottomY`/
 // `centerX` are fractions of the template's own height/width marking where
 // the image's bottom-center edge should land — a few px above the line so
 // the ink doesn't touch/overlap it. `width` (and the height it implies,

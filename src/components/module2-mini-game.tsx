@@ -1,14 +1,12 @@
+import { MiniGameSlotPicker, miniGameCollision, useMiniGameDragSensors } from "./mini-game-drag";
 import { MiniGameFeedback } from "./mini-game-feedback";
 import { STRUCTURE_FEEDBACK, AID_FEEDBACK } from "@/lib/mini-game-build-feedback";
 import { useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
   useDraggable,
   useDroppable,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -91,7 +89,7 @@ function DraggableCard({
       disabled={disabled}
       {...listeners}
       {...attributes}
-      className={`${className} ${disabled ? "" : "touch-none select-none cursor-grab active:cursor-grabbing"} ${isDragging ? "opacity-30" : ""} ${highlighted ? "border-mint-primary bg-mint-primary/10" : "border-border bg-background"}`}
+      className={`${className} ${disabled ? "" : "touch-manipulation select-none [-webkit-touch-callout:none] cursor-grab active:cursor-grabbing"} ${isDragging ? "opacity-30" : ""} ${highlighted ? "border-mint-primary bg-mint-primary/10" : "border-border bg-background"}`}
     >
       {children}
     </button>
@@ -176,8 +174,7 @@ export function Module2MiniGame({
     );
     setDragging(null);
   }
-  // PointerSensor covers mouse and touch alike.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useMiniGameDragSensors();
   function handleDragStart(event: DragStartEvent) {
     setDragging(Number(String(event.active.id).replace("card-", "")));
   }
@@ -479,12 +476,13 @@ export function Module2MiniGame({
                       : "Build the AID Message"}
                   </h4>
                   <p className="mt-1 text-sm text-slate-text">
-                    ลากประโยคลงในช่องที่ตรงกัน สลับประโยคระหว่างช่อง หรือลากกลับมาฝั่งซ้ายได้
+                    ลากประโยคลงในช่อง หรือแตะเมนูในช่องเพื่อเลือกคำตอบ บนจอสัมผัสให้แตะค้างก่อนลาก
                   </p>
                 </div>
               </div>
               <DndContext
                 sensors={sensors}
+                collisionDetection={miniGameCollision}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 onDragCancel={() => setDragging(null)}
@@ -554,6 +552,18 @@ export function Module2MiniGame({
                                     ลากประโยคมาวางที่นี่
                                   </span>
                                 </div>
+                              )}
+
+                              {!buildAttempt?.complete && (
+                                <MiniGameSlotPicker
+                                  label={slot}
+                                  value={cards[i]}
+                                  options={build.cards}
+                                  order={build.cardOrder}
+                                  onChange={(id) =>
+                                    id < 0 ? returnToPool(cards[i]) : place(i, id)
+                                  }
+                                />
                               )}
                             </DropZone>
                           </div>

@@ -132,14 +132,14 @@ function QaToolsSection({ users }: { users: AdminUserRow[] }) {
     {
       key: "posttest",
       label: "ปลดล็อกถึง Posttest",
-      description: "สร้างผล Pretest จำลอง",
+      description: "สร้างผล Pretest จำลอง และบันทึกบทเรียนกับ VR ครบ 5",
       icon: Unlock,
       tone: "border-monitor-blue/60 text-monitor-blue",
     },
     {
       key: "survey",
       label: "ปลดล็อกถึงแบบสอบถาม",
-      description: "สร้างผล Pretest + Posttest จำลอง",
+      description: "สร้างผล Pretest + Posttest จำลอง และบันทึกบทเรียนกับ VR ครบ 5",
       icon: MessageSquare,
       tone: "border-monitor-violet/60 text-monitor-violet",
     },

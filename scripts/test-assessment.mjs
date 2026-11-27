@@ -19,7 +19,8 @@ runInNewContext(
   ).outputText,
   { module: serverModule, exports: serverModule.exports, require: serverRequire },
 );
-const { scoreAssessment, saveAssessment, ASSESSMENT_VERSION } = serverModule.exports;
+const { scoreAssessment, saveAssessment, ASSESSMENT_VERSION, MODULE_IDS, SCENARIO_IDS } =
+  serverModule.exports;
 const content = JSON.parse(
   readFileSync(new URL("../src/lib/assessment-content.json", import.meta.url), "utf8"),
 );
@@ -169,6 +170,7 @@ test("Rank assignment swaps occupied ranks without creating duplicates", () => {
 });
 function fakeDb() {
   const docs = new Map([["users/u", { profile: { displayName: "Fixture" } }]]);
+  const sessions = [];
   let writes = 0;
   const ref = (path) => ({
     path,
@@ -176,13 +178,25 @@ function fakeDb() {
   });
   return {
     docs,
+    sessions,
     get writes() {
       return writes;
     },
-    collection: (name) => ({ doc: (id) => ref(name + "/" + id) }),
+    collection: (name) => ({
+      doc: (id) => ref(name + "/" + id),
+      where: (field, operator, uid) => {
+        assert.deepEqual([name, field, operator], ["sessions", "userId", "=="]);
+        return { uid };
+      },
+    }),
     runTransaction: async (fn) =>
       fn({
-        get: async (r) => ({ exists: docs.has(r.path), data: () => docs.get(r.path) }),
+        get: async (r) =>
+          r.uid
+            ? {
+                docs: sessions.filter((s) => s.userId === r.uid).map((s) => ({ data: () => s })),
+              }
+            : { exists: docs.has(r.path), data: () => docs.get(r.path) },
         create: (r, v) => {
           assert.ok(!docs.has(r.path));
           docs.set(r.path, v);
@@ -202,6 +216,14 @@ function fakeDb() {
       }),
   };
 }
+function completeModules(db) {
+  db.docs.get("users/u").moduleProgress = Object.fromEntries(
+    MODULE_IDS.map((id) => [id, { completed: true }]),
+  );
+}
+function completeScenario(db, scenarioId, userId = "u") {
+  db.sessions.push({ userId, scenarioId, stage4: { completedAt: "completed" } });
+}
 test("Server submission stores authoritative scores; duplicate retry returns first response", async () => {
   const db = fakeDb();
   const first = await saveAssessment(db, "u", input());
@@ -212,9 +234,28 @@ test("Server submission stores authoritative scores; duplicate retry returns fir
   const retry = await saveAssessment(db, "u", changed);
   assert.equal(retry.totalScore, 240);
   assert.equal(db.writes, 2);
+  completeModules(db);
+  SCENARIO_IDS.forEach((id) => completeScenario(db, id));
   const after = await saveAssessment(db, "u", input("posttest"));
   assert.equal(after.phase, "posttest");
   assert.equal(db.writes, 4);
+});
+
+test("Posttest requires every known module and a completed second round for each of the learner's scenarios", async () => {
+  const db = fakeDb();
+  await saveAssessment(db, "u", input());
+  const submit = () => saveAssessment(db, "u", input("posttest"));
+  const blocked = (error) => error.code === "failed-precondition";
+  await assert.rejects(submit, blocked);
+  completeModules(db);
+  SCENARIO_IDS.slice(0, 4).forEach((id) => completeScenario(db, id));
+  completeScenario(db, "s4");
+  completeScenario(db, "s5", "other");
+  db.sessions.push({ userId: "u", scenarioId: "s5", stage4: { aiScores: {} } });
+  await assert.rejects(submit, blocked);
+  assert.equal(db.writes, 2);
+  completeScenario(db, "s5");
+  assert.equal((await submit()).phase, "posttest");
 });
 test("Server rejects posttest without pretest and missing participant records", async () => {
   const db = fakeDb();
@@ -232,6 +273,8 @@ test("Server rejects posttest without pretest and missing participant records", 
 test("Failed posttest can be retaken; attempts stay immutable, retries are idempotent and passing results cannot regress", async () => {
   const db = fakeDb();
   await saveAssessment(db, "u", input());
+  completeModules(db);
+  SCENARIO_IDS.forEach((id) => completeScenario(db, id));
   const failedInput = input("posttest");
   failedInput.answers.forEach((a) => {
     for (const key of Object.keys(a.ranks)) a.ranks[key] = 5 - a.ranks[key];

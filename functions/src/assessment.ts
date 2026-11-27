@@ -4,6 +4,9 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 
 export const ASSESSMENT_VERSION = "cfct-ranking-2026-09-v1";
 export const POSTTEST_PASS_PERCENT = 80;
+// Keep in sync with src/lib/learning-unlocks.ts.
+export const MODULE_IDS = ["m1", "m2", "m3", "m4", "m5"] as const;
+export const SCENARIO_IDS = ["s1", "s2", "s3", "s4", "s5"] as const;
 // Keep in sync with src/lib/assessment.ts. Existing results are evaluated without rewriting research data.
 export function isPosttestPassed(result?: {
   version: string;
@@ -122,6 +125,23 @@ export async function saveAssessment(db: Firestore, uid: string, input: unknown)
       );
       if (!pre.exists)
         throw new HttpsError("failed-precondition", "กรุณาส่งแบบทดสอบก่อนเรียนชุดนี้ก่อน");
+      const modules = user.data()?.moduleProgress;
+      if (!MODULE_IDS.every((id) => modules?.[id]?.completed === true)) {
+        throw new HttpsError("failed-precondition", "กรุณาเรียนให้ครบทั้ง 5 โมดูลก่อน");
+      }
+      const sessions = await tx.get(db.collection("sessions").where("userId", "==", uid));
+      const completed = new Set(
+        sessions.docs
+          .map((doc) => doc.data())
+          .filter((session) => session.stage4?.completedAt)
+          .map((session) => session.scenarioId),
+      );
+      if (!SCENARIO_IDS.every((id) => completed.has(id))) {
+        throw new HttpsError(
+          "failed-precondition",
+          "กรุณาฝึก VR ให้จบรอบที่ 2 ครบทั้ง 5 สถานการณ์ก่อน",
+        );
+      }
     }
     const result = {
       ...scored,

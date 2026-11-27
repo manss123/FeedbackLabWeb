@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { readResearchPage } from "./research-page";
-import { saveAssessment, ASSESSMENT_VERSION } from "./assessment";
+import { saveAssessment, ASSESSMENT_VERSION, MODULE_IDS, SCENARIO_IDS } from "./assessment";
 import { issueCertificate as issueCertificateTx } from "./certificate";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { onCall, onRequest, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
@@ -307,8 +307,6 @@ export const adminExportData = onCall(async (request) => {
 const QUESTIONNAIRES_VERSION = "post-questionnaires-2026-09-v1";
 const QUESTIONNAIRE_KEYS = ["lme", "sss", "srl", "ux"] as const;
 // Keep in sync with modules.tsx's MODULES / vr-simulation.tsx's SCENARIOS.
-const MODULE_IDS = ["m1", "m2", "m3", "m4", "m5"];
-const SCENARIO_IDS = ["s1", "s2", "s3", "s4", "s5"];
 
 async function requireTestAccount(uid: string): Promise<void> {
   const authUser = await getAuth()
@@ -341,7 +339,6 @@ async function seedPretest(uid: string) {
 }
 
 async function seedPosttest(uid: string) {
-  await seedPretest(uid); // saveAssessment requires a pretest attempt to already exist
   await saveAssessment(db, uid, {
     phase: "posttest",
     version: ASSESSMENT_VERSION,
@@ -352,7 +349,9 @@ async function seedPosttest(uid: string) {
 async function seedSurvey(uid: string) {
   const userRef = db.collection("users").doc(uid);
   for (const key of QUESTIONNAIRE_KEYS) {
-    const ref = userRef.collection("questionnaire_responses").doc(`${QUESTIONNAIRES_VERSION}_${key}`);
+    const ref = userRef
+      .collection("questionnaire_responses")
+      .doc(`${QUESTIONNAIRES_VERSION}_${key}`);
     const existing = await ref.get();
     if (existing.exists) continue; // never overwrite a real response
     await ref.create({
@@ -397,24 +396,27 @@ async function seedModulesAndVr(uid: string) {
   const missing = SCENARIO_IDS.filter((id) => !completedScenarioIds.has(id));
   await Promise.all(
     missing.map((scenarioId) =>
-      db.collection("sessions").doc().create({
-        userId: uid,
-        scenarioId,
-        createdAt: Timestamp.now(),
-        stage1: null,
-        stage2: null,
-        stage3: null,
-        stage4: {
-          presented: true,
-          transcript: "",
-          durationSeconds: 0,
-          recordingUrl: null,
-          aiScores: null,
-          emotion: null,
-          completedAt: Timestamp.now(),
-        },
-        seeded: true,
-      }),
+      db
+        .collection("sessions")
+        .doc()
+        .create({
+          userId: uid,
+          scenarioId,
+          createdAt: Timestamp.now(),
+          stage1: null,
+          stage2: null,
+          stage3: null,
+          stage4: {
+            presented: true,
+            transcript: "",
+            durationSeconds: 0,
+            recordingUrl: null,
+            aiScores: null,
+            emotion: null,
+            completedAt: Timestamp.now(),
+          },
+          seeded: true,
+        }),
     ),
   );
 }
@@ -427,13 +429,10 @@ export const adminSeedTestProgress = onCall(async (request) => {
   }
   await requireTestAccount(uid);
 
-  if (upTo === "posttest") await seedPretest(uid);
-  if (upTo === "survey") await seedPosttest(uid);
-  if (upTo === "certificate") {
-    await seedPosttest(uid);
-    await seedSurvey(uid);
-    await seedModulesAndVr(uid);
-  }
+  await seedPretest(uid);
+  await seedModulesAndVr(uid);
+  if (upTo !== "posttest") await seedPosttest(uid);
+  if (upTo === "certificate") await seedSurvey(uid);
   return { ok: true };
 });
 

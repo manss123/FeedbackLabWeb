@@ -11,6 +11,7 @@ import {
   User,
   ShieldCheck,
   Menu,
+  LockKeyhole,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -22,7 +23,8 @@ import {
   SheetDescription,
   SheetClose,
 } from "./ui/sheet";
-import { resetMockData } from "@/lib/learner.functions";
+import { getLearnerOverview, resetMockData } from "@/lib/learner.functions";
+import { canOpenPosttest } from "@/lib/learning-unlocks";
 import { signOutOfFirebase, waitForFirebaseUser } from "@/lib/firebase-auth";
 import { adminCheckAccess } from "@/lib/admin.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,6 +66,28 @@ export function LearnerShell({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { data: overview } = useQuery({
+    queryKey: ["learner-overview"],
+    queryFn: getLearnerOverview,
+    enabled: false,
+  });
+  const posttestLocked = !canOpenPosttest(overview?.state);
+
+  const lockedPosttestLink = (label: string) => (
+    <span
+      key="/posttest"
+      aria-disabled="true"
+      className="learner-sidebar-link cursor-not-allowed opacity-60"
+    >
+      <span className="learner-sidebar-icon">
+        <LockKeyhole className="size-5" aria-hidden="true" />
+      </span>
+      <span>
+        {label}
+        <span className="sr-only"> (ล็อกจนกว่าจะฝึก VR ครบ 5 สถานการณ์)</span>
+      </span>
+    </span>
+  );
 
   // Quiet, best-effort check — adminCheckAccess never rejects (unlike the
   // admin-only endpoints), so a non-admin just gets `false` back and the nav
@@ -101,6 +125,7 @@ export function LearnerShell({
 
         <nav aria-label="เมนูหลัก" className="learner-sidebar-nav flex flex-col gap-1">
           {navItems.map(({ to, label, icon: Icon }) => {
+            if (to === "/posttest" && posttestLocked) return lockedPosttestLink(label);
             const active = pathname === to || pathname.startsWith(to + "/");
             return (
               <Link
@@ -183,20 +208,24 @@ export function LearnerShell({
               <SheetDescription>เลือกหน้าที่ต้องการใช้งาน</SheetDescription>
             </SheetHeader>
             <nav aria-label="เมนูหลัก" className="learner-sidebar-nav mt-6 space-y-1">
-              {navItems.map(({ to, label, icon: Icon }) => (
-                <SheetClose asChild key={to}>
-                  <Link
-                    to={to}
-                    aria-current={pathname === to ? "page" : undefined}
-                    className="learner-sidebar-link"
-                  >
-                    <span className="learner-sidebar-icon">
-                      <Icon className="size-5" />
-                    </span>
-                    {label}
-                  </Link>
-                </SheetClose>
-              ))}
+              {navItems.map(({ to, label, icon: Icon }) =>
+                to === "/posttest" && posttestLocked ? (
+                  lockedPosttestLink(label)
+                ) : (
+                  <SheetClose asChild key={to}>
+                    <Link
+                      to={to}
+                      aria-current={pathname === to ? "page" : undefined}
+                      className="learner-sidebar-link"
+                    >
+                      <span className="learner-sidebar-icon">
+                        <Icon className="size-5" />
+                      </span>
+                      {label}
+                    </Link>
+                  </SheetClose>
+                ),
+              )}
               {isAdmin && (
                 <SheetClose asChild>
                   <Link

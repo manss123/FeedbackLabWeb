@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { canOpenModule, canOpenVr } from "@/lib/learning-unlocks";
+import { canOpenModule, canOpenPosttest, canOpenVr } from "@/lib/learning-unlocks";
 import { useQuery } from "@tanstack/react-query";
 import {
   Loader2,
@@ -360,7 +360,7 @@ function DashboardPage() {
                   ? !canOpenModule(state, "m1")
                   : href === "/vr-simulation"
                     ? !canOpenVr(state)
-                    : false;
+                    : href === "/posttest" && !canOpenPosttest(state);
               const isCurrent = !activityBlocked && i === currentIdx;
               const isLocked = activityBlocked || (currentIdx !== -1 && i > currentIdx);
               const stepNum = i + 1;

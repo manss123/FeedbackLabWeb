@@ -5,7 +5,12 @@ const path = require("node:path");
 const req = createRequire(path.resolve("functions/package.json"));
 const { initializeApp } = req("firebase-admin/app");
 const { getFirestore } = req("firebase-admin/firestore");
-const { saveAssessment, ASSESSMENT_VERSION } = require("../functions/lib/assessment.js");
+const {
+  saveAssessment,
+  ASSESSMENT_VERSION,
+  MODULE_IDS,
+  SCENARIO_IDS,
+} = require("../functions/lib/assessment.js");
 const keys = require("../functions/src/assessment-keys.json");
 const projectId = "demo-assessment";
 async function main() {
@@ -96,6 +101,25 @@ async function main() {
       })
     ).status,
     200,
+  );
+  await assert.rejects(
+    saveAssessment(db, owner.localId, input("posttest")),
+    (e) => e.code === "failed-precondition",
+  );
+  await db
+    .collection("users")
+    .doc(owner.localId)
+    .update({
+      moduleProgress: Object.fromEntries(MODULE_IDS.map((id) => [id, { completed: true }])),
+    });
+  await Promise.all(
+    SCENARIO_IDS.map((scenarioId) =>
+      db.collection("sessions").add({
+        userId: owner.localId,
+        scenarioId,
+        stage4: { completedAt: new Date() },
+      }),
+    ),
   );
   const post = await saveAssessment(db, owner.localId, input("posttest"));
   assert.equal(post.totalScore, 240);
